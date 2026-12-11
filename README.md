@@ -3,8 +3,9 @@
 How well does [VGGT](https://github.com/facebookresearch/vggt) follow an object that someone turns in
 their hand, where does it break as fingers cover the object, and does a motion sensor fix it?
 
-Status: work in progress. The simulated test is done and checked. A real-video test on
-[HOT3D](https://github.com/facebookresearch/hot3d) is running.
+Status: work in progress. The simulated test and a first real-video test on
+[HOT3D](https://github.com/facebookresearch/hot3d) are done for stock VGGT. No model has been trained yet;
+the next step is a small fine-tune so VGGT follows an object pointed out in the first frame.
 
 ## What is here
 
@@ -38,6 +39,22 @@ Every number below was recomputed from `pred.json` and `gt.json`.
 - Leaving the hand in the image removes almost all large failures. The simulated hand turns rigidly
   with the object, so this may not carry over to real hands.
 - A gyro on the object solves rotation almost alone. A gyro on the forearm adds little.
+
+## Result so far (real video, HOT3D)
+
+83 object tracks from HOT3D training clips (headset video, motion-capture ground truth), 4,067 scored
+frames, stock `facebook/VGGT-1B`. Camera-only rows recomputed from the prediction and ground-truth files.
+
+| Estimate | Median | Frames off by more than 30° |
+|---|---|---|
+| Predict "the object did not turn" | 34.6° | 55.5% |
+| VGGT, untouched frames | 36.2° | 55.9% |
+| VGGT, background removed | 29.6° | 49.7% |
+| VGGT, background removed, cropped to the object | 27.1° | 47.3% |
+
+On real video stock VGGT is barely better than predicting no rotation, even with a perfect object mask.
+The error grows with how far the object has turned. The simulated scans above are too easy: they do not
+reproduce this failure, and fixing that comes before any training. Details: `track/results_hot3d/`.
 
 ## Limits
 
