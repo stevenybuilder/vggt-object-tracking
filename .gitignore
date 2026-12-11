@@ -1,0 +1,42 @@
+# environments, caches, third-party code and weights
+.venv*/
+__pycache__/
+*.pyc
+.DS_Store
+third_party/
+weights/
+
+# private planning and application material (never published)
+PROJECT_SPEC.md
+research/
+reference/
+resume/
+
+# downloaded assets (sim/fetch_assets.py fetches them)
+sim/assets/
+
+# rendered scans: keep ground truth, gyro, manifests; leave out images and masks
+sim/out/*
+!sim/out/sweep_v1_mj41/
+sim/out/sweep_v1_mj41/*
+!sim/out/sweep_v1_mj41/*.csv
+!sim/out/sweep_v1_mj41/*.md
+!sim/out/sweep_v1_mj41/*/
+sim/out/sweep_v1_mj41/_*/
+sim/out/sweep_v1_mj41/*/*
+!sim/out/sweep_v1_mj41/*/gt.json
+!sim/out/sweep_v1_mj41/*/gyro.csv
+!sim/out/sweep_v1_mj41/*/frame_times.csv
+
+# test outputs (track/tests/run_all.py regenerates them)
+track/out_*/
+track/results/
+
+# transfer archives and machine logs
+track/results_vggt/_xfer/
+track/results_vggt/_runtime_logs/
+track/results_vggt/_fuse_logs/
+
+# HOT3D: third-party data stays out; results are added once checked
+data/
+track/results_hot3d*/

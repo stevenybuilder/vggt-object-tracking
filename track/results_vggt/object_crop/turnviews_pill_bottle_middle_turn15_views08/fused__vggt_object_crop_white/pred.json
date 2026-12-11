@@ -1,0 +1,379 @@
+{
+ "format": "track-pred/1",
+ "quantity": "R_rel_cam",
+ "quantity_definition": "object rotation since frame 0 in the (still) camera frame, OpenCV axes; maps camera-frame vectors fixed on the object at frame 0 to frame k; equals the rotation block of gt objcentric_cam_from_cam0",
+ "scan_id": "turnviews_pill_bottle_middle_turn15_views08",
+ "scan_dir": "sim/out/sweep_v1_mj41/turnviews_pill_bottle_middle_turn15_views08",
+ "method": "fused[vggt]",
+ "settings": {
+  "camera": {
+   "method": "vggt",
+   "settings_hash": "e4377e523c",
+   "pred_file": "track/results_vggt/object_crop/turnviews_pill_bottle_middle_turn15_views08/vggt_object_crop_white/pred.json"
+  },
+  "gyro_mount": "obj",
+  "flag_deg": 5.0,
+  "use_confidence": true,
+  "seed": 0,
+  "hand_eye": {
+   "thresh_deg": 8.0,
+   "degenerate_ratio": 0.05
+  },
+  "irls": {
+   "sigma_cam_deg": 2.0,
+   "c_cam_deg": 3.0,
+   "bias_max_dps": 5.0,
+   "refine_mount": true,
+   "sigma_mount_deg": 10.0,
+   "sigma_bias_dps": 0.05
+  },
+  "gyro_noise_dps": null
+ },
+ "settings_hash": "8a94d07fea",
+ "n_frames": 8,
+ "frames": [
+  {
+   "index": 0,
+   "R_rel_cam": [
+    [
+     1.0,
+     -9.62964972193618e-35,
+     8.673617379884035e-19
+    ],
+    [
+     0.0,
+     1.0,
+     2.220446049250313e-16
+    ],
+    [
+     -8.673617379884035e-19,
+     -1.1102230246251565e-16,
+     1.0
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 1.4665863753627115e-30,
+    "flag": false,
+    "scan_flag": true,
+    "handeye_reliable": true,
+    "cam_weight": 0.0,
+    "cam_residual_to_fused_deg": 2.824905898118876e-30,
+    "handeye_pair_inlier_share": 0.8571428571428571
+   }
+  },
+  {
+   "index": 1,
+   "R_rel_cam": [
+    [
+     0.965972830516941,
+     0.03360226225655658,
+     -0.2564515133009177
+    ],
+    [
+     -0.029771068014686337,
+     0.9993797761651819,
+     0.018808149863723044
+    ],
+    [
+     0.25692445234417466,
+     -0.010533326315696895,
+     0.9663740863787549
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 5.052949680814747,
+    "flag": true,
+    "scan_flag": true,
+    "handeye_reliable": true,
+    "cam_weight": 0.36333301059307627,
+    "cam_residual_to_fused_deg": 5.01268919971555,
+    "handeye_pair_inlier_share": 0.8571428571428571
+   }
+  },
+  {
+   "index": 2,
+   "R_rel_cam": [
+    [
+     0.8665088337506668,
+     0.06868676751164851,
+     -0.49441335843690565
+    ],
+    [
+     -0.05350256205830197,
+     0.9975614191056701,
+     0.04481842216186243
+    ],
+    [
+     0.4962861240103908,
+     -0.012383177325796312,
+     0.8680706999052904
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 4.8524421946470895,
+    "flag": false,
+    "scan_flag": true,
+    "handeye_reliable": true,
+    "cam_weight": 0.3229401504220966,
+    "cam_residual_to_fused_deg": 4.876653034361767,
+    "handeye_pair_inlier_share": 0.5714285714285714
+   }
+  },
+  {
+   "index": 3,
+   "R_rel_cam": [
+    [
+     0.7079963399870064,
+     0.10294919088520287,
+     -0.6986720594535647
+    ],
+    [
+     -0.06960144261010101,
+     0.9946730048902304,
+     0.0760345482608583
+    ],
+    [
+     0.7027779320323001,
+     -0.005203598631914836,
+     0.7113902591473135
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 2.7937869507096758,
+    "flag": false,
+    "scan_flag": true,
+    "handeye_reliable": true,
+    "cam_weight": 0.5824610444694412,
+    "cam_residual_to_fused_deg": 2.7346647396344883,
+    "handeye_pair_inlier_share": 0.8571428571428571
+   }
+  },
+  {
+   "index": 4,
+   "R_rel_cam": [
+    [
+     0.5013464531657463,
+     0.13387325282936932,
+     -0.8548272843534007
+    ],
+    [
+     -0.07644474029607144,
+     0.990947804778178,
+     0.11035692042810981
+    ],
+    [
+     0.8618630608044368,
+     0.010019999111464336,
+     0.5070420732430535
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 6.5506815413581885,
+    "flag": true,
+    "scan_flag": true,
+    "handeye_reliable": true,
+    "cam_weight": 0.16653790904361063,
+    "cam_residual_to_fused_deg": 6.438233431472487,
+    "handeye_pair_inlier_share": 0.8571428571428571
+   }
+  },
+  {
+   "index": 5,
+   "R_rel_cam": [
+    [
+     0.2609830264435511,
+     0.15962003722803378,
+     -0.9520553049186199
+    ],
+    [
+     -0.0740108577394062,
+     0.9866405642398273,
+     0.14513025161279497
+    ],
+    [
+     0.9625020793977755,
+     0.0325858974379575,
+     0.2693100563349259
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 12.234155194044837,
+    "flag": true,
+    "scan_flag": true,
+    "handeye_reliable": true,
+    "cam_weight": 0.05028545457760705,
+    "cam_residual_to_fused_deg": 12.114334733537667,
+    "handeye_pair_inlier_share": 0.2857142857142857
+   }
+  },
+  {
+   "index": 6,
+   "R_rel_cam": [
+    [
+     0.0032982010288513663,
+     0.17839415933919428,
+     -0.9839535790796411
+    ],
+    [
+     -0.06263341997556507,
+     0.9820638574324007,
+     0.1778415998217454
+    ],
+    [
+     0.9980311501011069,
+     0.061041820407450924,
+     0.014412480328060594
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 1.6434981595620948,
+    "flag": false,
+    "scan_flag": true,
+    "handeye_reliable": true,
+    "cam_weight": 0.6956766487698383,
+    "cam_residual_to_fused_deg": 1.5215327410801451,
+    "handeye_pair_inlier_share": 0.8571428571428571
+   }
+  },
+  {
+   "index": 7,
+   "R_rel_cam": [
+    [
+     -0.2544003568487023,
+     0.1890330577141643,
+     -0.9484444957542247
+    ],
+    [
+     -0.04333411453948881,
+     0.9774977027629607,
+     0.20644707702026852
+    ],
+    [
+     0.9661276380232227,
+     0.09362021247768919,
+     -0.2404841842269487
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 1.4302470880962816,
+    "flag": false,
+    "scan_flag": true,
+    "handeye_reliable": true,
+    "cam_weight": 0.6470951709802305,
+    "cam_residual_to_fused_deg": 1.4331155440638241,
+    "handeye_pair_inlier_share": 0.8571428571428571
+   }
+  }
+ ],
+ "meta": {
+  "mount_Y_handeye": [
+   [
+    0.9973130034832288,
+    -0.05436167977850185,
+    -0.049107849219048594
+   ],
+   [
+    -0.05449423233344138,
+    -0.10249782877125735,
+    -0.9932394342451204
+   ],
+   [
+    0.04896071614723481,
+    0.9932466978897224,
+    -0.10518481547025826
+   ]
+  ],
+  "mount_Y_fused": [
+   [
+    0.9968115946914206,
+    -0.055125303661025166,
+    -0.05768748204791246
+   ],
+   [
+    -0.06384744856275291,
+    -0.1174441666403897,
+    -0.9910249093913696
+   ],
+   [
+    0.04785549081113959,
+    0.9915483188520998,
+    -0.12058931702601525
+   ]
+  ],
+  "hand_eye": {
+   "share": 1.0,
+   "share_halves": null,
+   "degenerate": true,
+   "axis_ratio": 6.812012903805065e-05,
+   "free_axis_gyro": [
+    8.605767209464283e-05,
+    0.0003589695052465407,
+    0.9999999318674835
+   ],
+   "free_axis_cam": [
+    -0.049041533623072224,
+    -0.9932808498148783,
+    -0.10482404958276713
+   ],
+   "n_pairs_used": 28,
+   "n_inlier_pairs": 21,
+   "inlier_frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "rival_inlier_pairs": 0,
+   "ambiguous": false,
+   "reliable": true,
+   "pair_inlier_share_per_frame": [
+    0.8571428571428571,
+    0.8571428571428571,
+    0.5714285714285714,
+    0.8571428571428571,
+    0.8571428571428571,
+    0.2857142857142857,
+    0.8571428571428571,
+    0.8571428571428571
+   ],
+   "n_hypotheses": 28
+  },
+  "bias_rest_dps": [
+   0.051485271273211855,
+   -0.08498145827242563,
+   0.38883136189033796
+  ],
+  "n_rest_samples": 48,
+  "bias_fused_dps": [
+   0.05149784353233563,
+   -0.08496116633337274,
+   0.3875665928466322
+  ],
+  "bias_at_bound": false,
+  "iterations": 16,
+  "gyro_weight": [
+   0.9994763594559807,
+   0.9998460355384619,
+   0.9996965421629451,
+   0.9996957072188924,
+   0.9997961274961228,
+   0.9998329779273014,
+   0.9999475069762711
+  ],
+  "n_flagged": 3,
+  "handeye_reliable": true,
+  "scan_flagged": true
+ }
+}

@@ -1,0 +1,137 @@
+{
+ "format": "track-pred/1",
+ "quantity": "R_rel_cam",
+ "quantity_definition": "object rotation since frame 0 in the (still) camera frame, OpenCV axes; maps camera-frame vectors fixed on the object at frame 0 to frame k; equals the rotation block of gt objcentric_cam_from_cam0",
+ "scan_id": "turnviews_gaming_mouse_low_turn15_views04",
+ "scan_dir": "sim/out/sweep_v1_mj41/turnviews_gaming_mouse_low_turn15_views04",
+ "method": "gyro_fa_scaled[mount and share from hand-eye on vggt]",
+ "settings": {
+  "camera_for_mount": {
+   "method": "vggt",
+   "settings_hash": "1e016b7828",
+   "pred_file": "track/results_vggt/object/turnviews_gaming_mouse_low_turn15_views04/vggt_object_white/pred.json"
+  },
+  "gyro_mount": "fa",
+  "bias": "rest samples",
+  "hand_eye": {
+   "thresh_deg": 8.0,
+   "degenerate_ratio": 0.05
+  },
+  "seed": 0,
+  "gyro_noise_dps": null,
+  "share": "fitted in hand-eye"
+ },
+ "settings_hash": "0c225f4e56",
+ "n_frames": 4,
+ "frames": [
+  {
+   "index": 0,
+   "R_rel_cam": [
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "confidence": null
+  },
+  {
+   "index": 1,
+   "R_rel_cam": [
+    [
+     0.9549929022054968,
+     0.06427439188632333,
+     -0.2895813517558856
+    ],
+    [
+     -0.060863877234492596,
+     0.9979298002724883,
+     0.020777443925944997
+    ],
+    [
+     0.29031731809368055,
+     -0.002217267632581222,
+     0.9569278648566661
+    ]
+   ],
+   "confidence": null
+  },
+  {
+   "index": 2,
+   "R_rel_cam": [
+    [
+     0.8243895463500404,
+     0.12635589348209036,
+     -0.5517391268082377
+    ],
+    [
+     -0.11309377724625753,
+     0.9918798584961395,
+     0.05817339475956681
+    ],
+    [
+     0.5546094782970697,
+     0.014440723389814334,
+     0.8319854518505904
+    ]
+   ],
+   "confidence": null
+  },
+  {
+   "index": 3,
+   "R_rel_cam": [
+    [
+     0.6195012066526686,
+     0.18042880668108113,
+     -0.7639788614062093
+    ],
+    [
+     -0.1516536765652249,
+     0.9824009229267759,
+     0.10903939204190637
+    ],
+    [
+     0.7702073859293596,
+     0.04831016820773192,
+     0.6359612490612954
+    ]
+   ],
+   "confidence": null
+  }
+ ],
+ "meta": {
+  "mount_Y": [
+   [
+    0.9368812538079461,
+    -0.038940604340974065,
+    -0.3474725105627933
+   ],
+   [
+    0.03776736446014065,
+    -0.9766940291104951,
+    0.21128748112853776
+   ],
+   [
+    -0.34760198855154106,
+    -0.21107440117993229,
+    -0.9135756425833315
+   ]
+  ],
+  "bias_rest_dps": [
+   0.020308095842082034,
+   -0.20944382325274677,
+   0.18404213261195165
+  ],
+  "share": 0.4338529323124565
+ }
+}

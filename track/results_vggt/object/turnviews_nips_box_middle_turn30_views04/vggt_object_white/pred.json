@@ -1,0 +1,192 @@
+{
+ "format": "track-pred/1",
+ "quantity": "R_rel_cam",
+ "quantity_definition": "object rotation since frame 0 in the (still) camera frame, OpenCV axes; maps camera-frame vectors fixed on the object at frame 0 to frame k; equals the rotation block of gt objcentric_cam_from_cam0",
+ "scan_id": "turnviews_nips_box_middle_turn30_views04",
+ "scan_dir": "sim/out/sweep_v1_mj41/turnviews_nips_box_middle_turn30_views04",
+ "method": "vggt",
+ "settings": {
+  "model": "weights/VGGT-1B",
+  "input_mode": "object",
+  "fill": "white",
+  "preprocess": "crop",
+  "segmenter": "sim_masks",
+  "tracks": 0
+ },
+ "settings_hash": "1e016b7828",
+ "n_frames": 4,
+ "frames": [
+  {
+   "index": 0,
+   "R_rel_cam": [
+    [
+     1.0,
+     -4.02942222847618e-20,
+     -1.0327940804830432e-20
+    ],
+    [
+     4.0294222284761814e-20,
+     0.9999999999999998,
+     1.7736328808513835e-16
+    ],
+    [
+     1.0327940804830424e-20,
+     -2.320173487027682e-16,
+     1.0
+    ]
+   ],
+   "confidence": 59.87784957885742,
+   "t_rel_cam": [
+    1.6940658945086007e-21,
+    6.098637220230962e-20,
+    -3.3881317890172014e-21
+   ],
+   "extra": {
+    "conf_median_object": 59.87784957885742,
+    "conf_median_all": 1.0,
+    "fov_w_deg_pred": 40.234031677246094,
+    "fov_w_deg_input": 50.0,
+    "virtual_rotation_deg": 0.0,
+    "note": null
+   }
+  },
+  {
+   "index": 1,
+   "R_rel_cam": [
+    [
+     0.8404987788457605,
+     0.09639569672516769,
+     -0.5331694593763362
+    ],
+    [
+     -0.09564385888312728,
+     0.9949896810917505,
+     0.02911677830531797
+    ],
+    [
+     0.5333048424838552,
+     0.026521767923841155,
+     0.8455072683362717
+    ]
+   ],
+   "confidence": 55.22825622558594,
+   "t_rel_cam": [
+    0.5425921919305365,
+    -0.02911606456030106,
+    0.15576030450579345
+   ],
+   "extra": {
+    "conf_median_object": 55.22825622558594,
+    "conf_median_all": 1.0,
+    "fov_w_deg_pred": 40.839603424072266,
+    "fov_w_deg_input": 50.0,
+    "virtual_rotation_deg": 0.0,
+    "note": null
+   }
+  },
+  {
+   "index": 2,
+   "R_rel_cam": [
+    [
+     0.4377075166778064,
+     0.15678192073945388,
+     -0.8853426224761778
+    ],
+    [
+     -0.1506711814158299,
+     0.9835455256348972,
+     0.09968146314301611
+    ],
+    [
+     0.8864030262439914,
+     0.08976429319513472,
+     0.45412778678767496
+    ]
+   ],
+   "confidence": 42.95637512207031,
+   "t_rel_cam": [
+    0.9033731226350568,
+    -0.09986538159007267,
+    0.5532536763947038
+   ],
+   "extra": {
+    "conf_median_object": 42.95637512207031,
+    "conf_median_all": 1.0,
+    "fov_w_deg_pred": 40.08842849731445,
+    "fov_w_deg_input": 50.0,
+    "virtual_rotation_deg": 0.0,
+    "note": null
+   }
+  },
+  {
+   "index": 3,
+   "R_rel_cam": [
+    [
+     -0.12260200306932445,
+     0.17326852548729704,
+     -0.977213777491316
+    ],
+    [
+     -0.17040554451958687,
+     0.9663440296131101,
+     0.19272043697563437
+    ],
+    [
+     0.9777170854804433,
+     0.1901505574710583,
+     -0.08894979625088102
+    ]
+   ],
+   "confidence": 35.175228118896484,
+   "t_rel_cam": [
+    0.9912458232113458,
+    -0.19212516520332446,
+    1.1088979657845335
+   ],
+   "extra": {
+    "conf_median_object": 35.175228118896484,
+    "conf_median_all": 1.0,
+    "fov_w_deg_pred": 40.4659538269043,
+    "fov_w_deg_input": 50.0,
+    "virtual_rotation_deg": 0.0,
+    "note": null
+   }
+  }
+ ],
+ "meta": {
+  "vggt_commit": "a288dd0f14786c93483e45524328726ab7b1b4ce",
+  "model_input_hw": [
+   518,
+   518
+  ],
+  "timing": {
+   "model_wall_s": 0.7405769090000831,
+   "peak_gpu_mem_mib": 7930.44384765625,
+   "peak_gpu_reserved_mib": 13246.0,
+   "prep_s": 0.2529121130000931,
+   "total_s": 1.0490192689999276,
+   "first_model_call_in_process": false
+  },
+  "frame0_extrinsic_offset_deg": 0.009653745354971219,
+  "checks": {
+   "preprocess_replica_max_abs_diff": 0.0,
+   "decode_port_max_abs_diff_extrinsic": 8.365412196287281e-08,
+   "decode_port_max_abs_diff_intrinsic": 7.584218838019297e-05
+  },
+  "host": null,
+  "model_info": {
+   "torch": "2.14.1+cu130",
+   "cuda": "13.0",
+   "device_name": "NVIDIA L4",
+   "dtype": "torch.bfloat16",
+   "weights": "weights/VGGT-1B",
+   "model_load_s": 14.003546815999925
+  },
+  "confidence": "median VGGT depth_conf over the object's pixels (model-input image); a proxy, VGGT has no per-camera confidence"
+ },
+ "translation": {
+  "quantity": "t_rel_cam",
+  "definition": "translation of the same rigid transform as R_rel_cam: an object-fixed point at camera-frame position p_0 in frame 0 is at p_k = R_rel_cam[k] p_0 + t_rel_cam[k] in frame k; equals the translation block of gt objcentric_cam_from_cam0 up to one scale per file",
+  "units": "VGGT model units (per-call normalised scale, unknown; one per file)"
+ }
+}

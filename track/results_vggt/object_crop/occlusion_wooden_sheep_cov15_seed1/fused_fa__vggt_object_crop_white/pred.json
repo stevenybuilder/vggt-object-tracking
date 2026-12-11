@@ -1,0 +1,401 @@
+{
+ "format": "track-pred/1",
+ "quantity": "R_rel_cam",
+ "quantity_definition": "object rotation since frame 0 in the (still) camera frame, OpenCV axes; maps camera-frame vectors fixed on the object at frame 0 to frame k; equals the rotation block of gt objcentric_cam_from_cam0",
+ "scan_id": "occlusion_wooden_sheep_cov15_seed1",
+ "scan_dir": "sim/out/sweep_v1_mj41/occlusion_wooden_sheep_cov15_seed1",
+ "method": "fused_forearm_partial[vggt]",
+ "settings": {
+  "camera": {
+   "method": "vggt",
+   "settings_hash": "e4377e523c",
+   "pred_file": "track/results_vggt/object_crop/occlusion_wooden_sheep_cov15_seed1/vggt_object_crop_white/pred.json"
+  },
+  "gyro_mount": "fa",
+  "flag_deg": 5.0,
+  "use_confidence": true,
+  "seed": 0,
+  "hand_eye": {
+   "thresh_deg": 8.0,
+   "degenerate_ratio": 0.05
+  },
+  "irls": {
+   "sigma_gyro_deg": 0.25,
+   "c_gyro_deg": 0.75,
+   "sigma_gyro_rel": 0.05,
+   "sigma_cam_deg": 2.0,
+   "c_cam_deg": 3.0,
+   "bias_max_dps": 5.0,
+   "refine_mount": true,
+   "sigma_mount_deg": 10.0,
+   "sigma_bias_dps": 0.05
+  },
+  "gyro_noise_dps": null,
+  "share": "fitted in hand-eye"
+ },
+ "settings_hash": "b4da94416a",
+ "n_frames": 8,
+ "frames": [
+  {
+   "index": 0,
+   "R_rel_cam": [
+    [
+     1.0,
+     1.7347234759768075e-18,
+     -6.938893903907233e-18
+    ],
+    [
+     -1.7347234759768082e-18,
+     1.0000000000000002,
+     -4.191647008652641e-16
+    ],
+    [
+     6.938893903907233e-18,
+     1.2600226630839574e-16,
+     1.0000000000000002
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 1.769007522533378e-31,
+    "flag": false,
+    "scan_flag": false,
+    "handeye_reliable": true,
+    "cam_weight": 0.0,
+    "cam_residual_to_fused_deg": 1.769007522533378e-31,
+    "handeye_pair_inlier_share": 1.0,
+    "share_used": 0.5218518149100838
+   }
+  },
+  {
+   "index": 1,
+   "R_rel_cam": [
+    [
+     0.8843008589216117,
+     0.08308641383898727,
+     -0.4594656012650746
+    ],
+    [
+     -0.08066680085121279,
+     0.996429222812821,
+     0.024933334415368245
+    ],
+    [
+     0.4598965733194049,
+     0.015015051115942401,
+     0.8878455327865624
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 0.6054441411286527,
+    "flag": false,
+    "scan_flag": false,
+    "handeye_reliable": true,
+    "cam_weight": 1.2052787897922757,
+    "cam_residual_to_fused_deg": 0.6054441411286527,
+    "handeye_pair_inlier_share": 1.0,
+    "share_used": 0.5218518149100838
+   }
+  },
+  {
+   "index": 2,
+   "R_rel_cam": [
+    [
+     0.558389339648854,
+     0.14951631699732915,
+     -0.8159940050748355
+    ],
+    [
+     -0.14227355550298032,
+     0.9863105408810017,
+     0.08336517469283192
+    ],
+    [
+     0.8172879423869269,
+     0.06954414352467207,
+     0.5720175096361674
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 1.8015485531918323,
+    "flag": false,
+    "scan_flag": false,
+    "handeye_reliable": true,
+    "cam_weight": 0.916973963844671,
+    "cam_residual_to_fused_deg": 1.8015485531918323,
+    "handeye_pair_inlier_share": 1.0,
+    "share_used": 0.5218518149100838
+   }
+  },
+  {
+   "index": 3,
+   "R_rel_cam": [
+    [
+     0.08497285834720558,
+     0.18051108484933606,
+     -0.9798955870861046
+    ],
+    [
+     -0.16858028939826183,
+     0.9718786930768096,
+     0.1644156074395338
+    ],
+    [
+     0.9820184821940493,
+     0.15122021753002593,
+     0.11301392144097812
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 1.644811708303893,
+    "flag": false,
+    "scan_flag": false,
+    "handeye_reliable": true,
+    "cam_weight": 0.8049073248730105,
+    "cam_residual_to_fused_deg": 1.644811708303893,
+    "handeye_pair_inlier_share": 1.0,
+    "share_used": 0.5218518149100838
+   }
+  },
+  {
+   "index": 4,
+   "R_rel_cam": [
+    [
+     -0.3994704535797684,
+     0.1682897368652692,
+     -0.9011669774146146
+    ],
+    [
+     -0.15505689519625618,
+     0.9564400205512902,
+     0.24734560101191536
+    ],
+    [
+     0.9035378885076546,
+     0.23853941299849493,
+     -0.3559750447397435
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 0.25750863439095,
+    "flag": false,
+    "scan_flag": false,
+    "handeye_reliable": true,
+    "cam_weight": 0.9461658240164453,
+    "cam_residual_to_fused_deg": 0.25750863439095,
+    "handeye_pair_inlier_share": 1.0,
+    "share_used": 0.5218518149100838
+   }
+  },
+  {
+   "index": 5,
+   "R_rel_cam": [
+    [
+     -0.7879091691480982,
+     0.11576839811943598,
+     -0.6048113914016613
+    ],
+    [
+     -0.10382041626250418,
+     0.9431358899648422,
+     0.3157784258420852
+    ],
+    [
+     0.6069764924108956,
+     0.3115964875557564,
+     -0.7310862921731479
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 0.6594545888671642,
+    "flag": false,
+    "scan_flag": false,
+    "handeye_reliable": true,
+    "cam_weight": 0.8164031820877279,
+    "cam_residual_to_fused_deg": 0.6594545888671642,
+    "handeye_pair_inlier_share": 1.0,
+    "share_used": 0.5218518149100838
+   }
+  },
+  {
+   "index": 6,
+   "R_rel_cam": [
+    [
+     -0.9869336438726999,
+     0.03464164149295008,
+     -0.15735926813133386
+    ],
+    [
+     -0.023500334804355174,
+     0.9352245733298971,
+     0.3532743009390794
+    ],
+    [
+     0.15940425607943567,
+     0.3523562885980414,
+     -0.9221905058225095
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 0.851466823345071,
+    "flag": false,
+    "scan_flag": false,
+    "handeye_reliable": true,
+    "cam_weight": 0.6105289360945935,
+    "cam_residual_to_fused_deg": 0.851466823345071,
+    "handeye_pair_inlier_share": 1.0,
+    "share_used": 0.5218518149100838
+   }
+  },
+  {
+   "index": 7,
+   "R_rel_cam": [
+    [
+     -0.9427425109270993,
+     -0.055064733243627914,
+     0.32894442272772556
+    ],
+    [
+     0.06511973895991967,
+     0.9369044101526854,
+     0.34346695013383904
+    ],
+    [
+     -0.32710239633585747,
+     0.3452216699299989,
+     -0.8796738150712928
+    ]
+   ],
+   "confidence": null,
+   "extra": {
+    "disagreement_deg": 0.5121625907877067,
+    "flag": false,
+    "scan_flag": false,
+    "handeye_reliable": true,
+    "cam_weight": 0.650852921034728,
+    "cam_residual_to_fused_deg": 0.5121625907877067,
+    "handeye_pair_inlier_share": 1.0,
+    "share_used": 0.5218518149100838
+   }
+  }
+ ],
+ "meta": {
+  "mount_Y_handeye": [
+   [
+    0.9983843015863422,
+    -0.005798804086222538,
+    -0.05652574826679307
+   ],
+   [
+    0.004573614652972802,
+    -0.9833507131527738,
+    0.1816602790676518
+   ],
+   [
+    -0.05663804723820696,
+    -0.18162529783348086,
+    -0.9817353934701253
+   ]
+  ],
+  "mount_Y_fused": [
+   [
+    0.998382769795245,
+    -0.006869985674923832,
+    -0.056432687981357955
+   ],
+   [
+    0.00337390056585361,
+    -0.9837612323367895,
+    0.1794504236444515
+   ],
+   [
+    -0.05674911251241461,
+    -0.1793506092769906,
+    -0.9821470853090313
+   ]
+  ],
+  "hand_eye": {
+   "share": 0.5218518149100838,
+   "share_halves": [
+    0.5203350592121697,
+    0.5180649762926816
+   ],
+   "degenerate": true,
+   "axis_ratio": 0.00014941786186572361,
+   "free_axis_gyro": [
+    0.0003255608410960891,
+    0.9999995729494179,
+    0.0008649341714400944
+   ],
+   "free_axis_cam": [
+    -0.0055226578281204666,
+    -0.983191680039487,
+    -0.1824927958897131
+   ],
+   "n_pairs_used": 28,
+   "n_inlier_pairs": 28,
+   "inlier_frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "rival_inlier_pairs": 1,
+   "ambiguous": false,
+   "reliable": true,
+   "pair_inlier_share_per_frame": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "n_hypotheses": 28
+  },
+  "bias_rest_dps": [
+   -0.6593652419046164,
+   0.5695766014164836,
+   0.20129301803149632
+  ],
+  "n_rest_samples": 54,
+  "bias_fused_dps": [
+   -0.659361940992371,
+   0.5706916318041659,
+   0.20129949554468868
+  ],
+  "bias_at_bound": false,
+  "iterations": 15,
+  "gyro_weight": [
+   0.9646918299095292,
+   0.9903351746879516,
+   0.9886076609012042,
+   0.9968154378134165,
+   0.9968330828947621,
+   0.9984663785754176,
+   0.9984148553439177
+  ],
+  "n_flagged": 0,
+  "handeye_reliable": true,
+  "scan_flagged": false,
+  "share_used": 0.5218518149100838,
+  "share_source": "fitted on hand-eye inlier pairs",
+  "share_halves": [
+   0.5203350592121697,
+   0.5180649762926816
+  ],
+  "gyro_sigma_rel": 0.05
+ }
+}
