@@ -163,6 +163,231 @@ def test_loader(root):
     check("loader + augmentation (roll on): labels convert back to the true R_rel_cam", e < 1e-6, f"{e:.1e} deg")
 
 
+def disc_clip(rng, n=50, f=700.0, z0=0.4, R=0.05, d=None):
+    """A flat disc (radius R m, z0 m ahead, V = I) turning 90 deg in the image plane; sample points on an annulus, so
+    every point moves and stays visible. Returns T, K, points, masks; with d, also writes it as a clip folder."""
+    K = np.array([[f, 0, 168], [0, f, 168], [0, 0, 1.0]])
+    ang = rng.uniform(0, 2 * np.pi, 300)
+    rad = rng.uniform(0.6 * R, 0.9 * R, 300)
+    pts = np.stack([rad * np.cos(ang), rad * np.sin(ang), np.zeros(300)], 1)
+    T = np.zeros((n, 4, 4))
+    for k in range(n):
+        T[k, :3, :3] = Rotation.from_euler("z", 90 * k / (n - 1), degrees=True).as_matrix()
+        T[k, :3, 3], T[k, 3, 3] = [0, 0, z0], 1
+    gy, gx = np.mgrid[0:336, 0:336]
+    disc = np.repeat(((gx + 0.5 - 168) ** 2 + (gy + 0.5 - 168) ** 2 < (f * R / z0) ** 2)[None], n, 0)
+    if d:
+        from PIL import Image
+        for sub in ("crops_336", "masks_336"):
+            os.makedirs(os.path.join(d, sub))
+        for k in range(n):
+            im = np.full((336, 336, 3), 255, np.uint8)
+            im[disc[k]] = rng.integers(0, 200, (int(disc[k].sum()), 3))
+            Image.fromarray(im).save(os.path.join(d, "crops_336", f"{k:03d}.png"))
+            Image.fromarray(disc[k].astype(np.uint8) * 255).save(os.path.join(d, "masks_336", f"{k:03d}.png"))
+        json.dump({"fps": 30, "sample_points_obj": pts.tolist(), "frames": [
+            {"T_cam_obj": T[k].tolist(), "V_virtual_from_orig": np.eye(3).tolist(), "K_336": K.tolist(),
+             "hidden_share": 0.0, "turn_deg": 0.0} for k in range(n)]}, open(os.path.join(d, "clip.json"), "w"))
+    return T, K, pts, disc
+
+
+def _occ_aug(**kw):
+    """Only the white in-mask erasing on (unless kw switches others on): isolates it in the checks below."""
+    aug = {"occlusion": dict(D.OCC_DEFAULTS, on=True)}
+    aug.update(kw)
+    return aug
+
+
+def test_occlusion(root):
+    from scipy.ndimage import binary_dilation
+    from inputs import warp
+    clips = [D.Clip(d) for d in D.list_clips(root, "train")]
+    c = clips[0]
+    cfg = json.load(open(os.path.join(TRAIN, "configs", "arm_a.json")))
+    on = cfg["aug"]
+    nobl = {k: v for k, v in on.items() if k != "occlusion"}
+    off = dict(nobl, occlusion=dict(on["occlusion"], on=False))
+    outs = []
+    for aug, key, p in ((nobl, None, None), (off, (0, 0, 1), 0.5), (on, (0, 0, 1), 0.0)):
+        r = np.random.default_rng(5)
+        ims, ext, _, inf = D.training_sample(c, r, 12, aug, occ_key=key, occ_p=p)
+        outs.append((ims, ext, r.bit_generator.state["state"]["state"]))
+    check("occlusion off: no block, on: false, and on with p = 0 give identical images, labels and main-stream state",
+          all(np.array_equal(outs[0][0], o[0]) and np.array_equal(outs[0][1], o[1]) and outs[0][2] == o[2]
+              for o in outs[1:]))
+
+    idx = np.arange(50)
+    imgs = np.stack([c.crop(k) for k in idx])
+    masks = np.stack([c.mask(k) for k in idx])
+
+    def run(aug, key, p=1.0, seed=7, st=None):
+        occ = D.occ_inputs(c, idx, key, p) if key is not None else None
+        r = np.random.default_rng(seed)
+        out, roll = D.augment_clip(r, imgs, masks, c.K, aug, occ, st)
+        return out, roll, r.bit_generator.state["state"]["state"]
+
+    s1, s2, s3 = {}, {}, {}
+    a1, a2, a3 = run(on, (0, 3, 1), st=s1), run(on, (0, 3, 1), st=s2), run(on, (0, 3, 2), st=s3)
+    h1, h3 = [np.stack([~m for m in s["masks"]]) for s in (s1, s3)]
+    check("occlusion deterministic per (seed, clip, view): same key -> identical images and holes; another view -> "
+          "other holes", np.array_equal(a1[0], a2[0]) and s1["hidden_realised"] == s2["hidden_realised"]
+          and not np.array_equal(h1, h3), f"realised mean {np.mean(s1['hidden_realised']):.2f} vs "
+          f"{np.mean(s3['hidden_realised']):.2f}")
+
+    aug_n = dict(roll={"on": True, "max_deg": 45.0}, noise={"on": True, "p": 1.0, "max_std": 0.03})
+    s_off, s_on = {}, {}
+    b0 = run(dict(aug_n, occlusion=dict(D.OCC_DEFAULTS, on=False)), None, st=s_off)
+    b1 = run(dict(aug_n, occlusion=dict(D.OCC_DEFAULTS, on=True)), (0, 3, 1), st=s_on)
+    hole = np.stack([binary_dilation(m0 & ~m1, iterations=2) for m0, m1 in zip(s_off["masks"], s_on["masks"])])
+    check("occlusion on leaves the other augmentations' draws unchanged (rolls, noise; pixels away from holes equal)",
+          np.array_equal(b0[1], b1[1]) and b0[2] == b1[2] and hole.any() and np.array_equal(b0[0][~hole], b1[0][~hole]),
+          f"{hole.mean():.3f} of pixels near holes")
+
+    s = {}
+    out, _, _ = run(_occ_aug(), (0, 3, 1), st=s)
+    holes = masks & ~np.stack(s["masks"])
+    ok = np.all(out[holes] == 1.0) and np.array_equal(np.stack(s["masks"]), masks & ~holes) and holes.any()
+    ok &= np.array_equal(out[~holes], (imgs[~holes] / 255.0).astype(np.float32))
+    s, aug_r = {}, _occ_aug(roll={"on": True, "max_deg": 45.0})
+    out, roll, _ = run(aug_r, (0, 3, 1), st=s)
+    hz, _ = D.occlusion_holes(D.occ_inputs(c, idx, (0, 3, 1), 1.0), masks, c.K, aug_r["occlusion"])
+    for i in range(50):  # the rotation is applied to the holed crop and the holed mask
+        Hinv = L.roll_homography(c.K[i], -roll[i])
+        mw = warp((masks[i] & ~hz[i]).astype(float), Hinv, (336, 336), order=0) > 0.5
+        im = imgs[i] / 255.0
+        im[D.hole_white(hz[i], masks[i] & ~hz[i])] = 1.0
+        ok &= np.array_equal(s["masks"][i], mw) and np.array_equal(out[i], np.clip(
+            warp(im, Hinv, (336, 336), order=1, cval=1.0), 0, 1).astype(np.float32))
+    ok &= hz.any()
+    check("occlusion: erased pixels are white in the crop and gone from the mask; nothing else changes; with roll the "
+          "holes turn with the image", ok, f"{holes.sum() / masks.sum():.2f} of visible pixels erased (no roll)")
+
+    rng = np.random.default_rng(11)
+    gap, worst, n_occ = [], -1.0, 0
+    for v in range(150):
+        occ = D.occ_inputs(c, idx, (1, 0, v), 1.0)
+        h0 = rng.choice([0.0, 0.05, 0.2, 0.45, 0.65, 0.75, 0.9], 50)
+        occ["hidden"] = list(h0)
+        hz, info = D.occlusion_holes(occ, masks, c.K, D.OCC_DEFAULTS)
+        if hz is None:
+            continue
+        n_occ += 1
+        re = np.array(info["hidden_realised"])
+        a_free = masks.sum((1, 2)) / (1 - h0)
+        worst = max(worst, float(np.max(re - np.maximum(h0, 0.7))))
+        ok = np.all(hz <= masks) and np.allclose(re - h0, hz.sum((1, 2)) / a_free) and np.all(re >= h0 - 1e-12)
+        if not ok:
+            break
+        gap += list(re - np.maximum(np.array(info["target"]), h0))
+    gap = np.abs(np.array(gap))
+    check("occlusion amount: total hidden share never above max(existing, 0.7); holes only on visible pixels; "
+          "realised = existing + erased / hand-free area; hits target within 0.01 on most frames",
+          ok and n_occ == 150 and worst <= 1e-9 and np.mean(gap < 0.01) > 0.9,
+          f"150 views x 50 frames, existing shares 0-0.9; max over cap {worst:+.3f}; within 0.01 of target "
+          f"{np.mean(gap < 0.01):.2f}")
+
+    # a flat disc turning 90 deg in the image plane: one capsule must follow its anchor point
+    n = 50
+    T, K, pts, disc = disc_clip(rng)
+    o = dict(D.OCC_DEFAULTS, n_capsules=[1, 1], p_blob=0.0, h_range=[0.3, 0.3], drift=0.0)
+    ok, moves = True, []
+    for v in range(10):
+        occ = {"rng": np.random.default_rng([2, v, D.OCC_TAG]), "p": 1.0, "T": T, "V": np.repeat(np.eye(3)[None], n, 0),
+               "hidden": [0.0] * n, "pts": pts, "frames": np.arange(n)}
+        hz, info = D.occlusion_holes(occ, disc, np.repeat(K[None], n, 0), o)
+        P, d, hw = info["anchor_px"][:, 0], info["dir"][:, 0], info["half_width_px"][0]
+        for k in range(n):
+            yy, xx = np.nonzero(hz[k])
+            q = np.stack([xx + 0.5, yy + 0.5], 1) - P[k]
+            ok &= np.min(np.linalg.norm(q, axis=1)) <= hw + 1  # the anchor is under (or at the edge of) the hole
+            ok &= np.max(np.abs(q[:, 0] * d[k, 1] - q[:, 1] * d[k, 0])) <= hw + 1  # and the hole is its finger
+        moves.append(np.linalg.norm(P[-1] - P[0]) / (2 * hw))
+    check("occlusion anchored: as the object turns 90 deg, each frame's capsule lies on the line through the projected "
+          "anchor point and covers it (10 views)", ok and min(moves) > 1.5,
+          f"anchor moved {min(moves):.1f}-{max(moves):.1f} capsule widths over the clip")
+
+    cfgs = [json.load(open(os.path.join(TRAIN, "configs", f"{n}.json"))) for n in ("arm_a", "arm_b_small", "arm_b_full")]
+    oc = [x["aug"]["occlusion"] for x in cfgs]
+    K_views = cfgs[1]["cache_views"]
+    pB = D.occlusion_p(cfgs[1]["aug"], 1 / K_views)
+    check("configs: arms A, B small, B full carry the same erasing block (on, spec values); half of sampled views get "
+          "holes in both arms", oc[0] == oc[1] == oc[2] == dict(D.OCC_DEFAULTS, on=True)
+          and D.occlusion_p(cfgs[0]["aug"]) == 0.5 and abs((K_views - 1) / K_views * pB - 0.5) < 1e-12,
+          f"arm A p {D.occlusion_p(cfgs[0]['aug'])}; arm B p {pB} on views 1..{K_views - 1}, view 0 clean")
+
+
+def test_hole_edges():
+    """Rendered crops have anti-aliased silhouette pixels just outside the binary mask; a hole must not leave the
+    hidden part's outline behind. Erasing only (no blur, noise, jitter, roll), 4 rendered clips x 2 views x 50 frames."""
+    from scipy.ndimage import binary_dilation
+    pr = os.path.join(ROOT, "sim", "out", "pilot_v1")
+    dirs = (D.list_clips(pr, "train") + D.list_clips(pr, "val")) if os.path.exists(pr) else []
+    if not dirs:
+        print("SKIP  hole edges: no rendered clips in sim/out/pilot_v1")
+        return
+    pick = [d for d in dirs if os.path.basename(d) in ("train_0012", "val_0005", "train_0000", "train_0007")] or dirs[:4]
+    yy, xx = np.mgrid[-3:4, -3:4]
+    disk3 = xx ** 2 + yy ** 2 <= 9
+    aug = _occ_aug()
+    nw = zone_n = 0
+    vis_kept = True
+    for d in pick:
+        c, ci = D.Clip(d), dirs.index(d)
+        idx = np.arange(c.n)
+        imgs = np.stack([c.crop(k) for k in idx])
+        masks = np.stack([c.mask(k) for k in idx])
+        for v in (1, 2):
+            st = {}
+            out, _ = D.augment_clip(np.random.default_rng([0, ci, v]), imgs, masks, c.K, aug,
+                                    D.occ_inputs(c, idx, (0, ci, v), 1.0), st)
+            for i in range(c.n):
+                vis = st["masks"][i]
+                hole = masks[i] & ~vis
+                vis_kept &= np.array_equal(out[i][vis], (imgs[i][vis] / 255.0).astype(np.float32))
+                if hole.any():
+                    zone = binary_dilation(hole, disk3) & ~vis
+                    nw += int(((out[i] * 255 < 245).any(-1) & zone).sum())
+                    zone_n += int(zone.sum())
+    share = nw / max(zone_n, 1)
+    check("occlusion holes on rendered crops: within 3 px of a hole and outside the visible mask, < 0.3% of pixels "
+          "are not white (no outline of the hidden part); visible pixels unchanged", share < 0.003 and vis_kept
+          and zone_n > 0, f"{100 * share:.3f}% of {zone_n:,} pixels have a channel < 245")
+
+
+def test_cache_occlusion(root, tmp):
+    """Arm B's views come from cache_tokens.view_images = augment_clip with the cache key; the cache stores them."""
+    import cache_tokens as CT
+    import train as TR
+    cfg = tiny_cfg(root, "B_full", os.path.join(tmp, "cache"))
+    cfg["cache_views"] = 2
+    clip = D.Clip(D.list_clips(root, "train")[0])
+    idx = np.arange(clip.n)
+    imgs = np.stack([clip.crop(k) for k in idx])
+    masks = np.stack([clip.mask(k) for k in idx])
+    z = np.load(os.path.join(tmp, "cache", "train_0000.npz"))
+    ims1, _, st = CT.view_images(clip, 0, 1, cfg, imgs, masks)
+    occ = D.occ_inputs(clip, idx, (cfg["seed"], 0, 1), D.occlusion_p(cfg["aug"], 1 / cfg["cache_views"]))
+    ims_a, _ = D.augment_clip(np.random.default_rng([cfg["seed"], 0, 1]), imgs, masks, clip.K, cfg["aug"], occ)
+    torch.manual_seed(0)
+    m = M.tiny_model(**cfg["tiny"]).eval()
+    zz = CT.cache_clip(m, clip, 0, cfg, "cpu", False)
+    tok1 = CT.forward(m, torch.from_numpy(ims1).permute(0, 3, 1, 2)[None], False)[1]
+    check("arm B cache: view 1 = augment_clip with key (seed, clip, view), holes included; its tokens are what is "
+          "cached; view 0 clean; per-view realised hidden share stored", np.array_equal(ims1, ims_a)
+          and np.array_equal(zz["tok"][1], tok1) and bool(z["occluded"][1]) == st["occluded"] and not z["occluded"][0]
+          and np.allclose(z["hidden_realised"][1], st["hidden_realised"]) and np.allclose(z["hidden_realised"][0], 0)
+          and json.loads(str(z["aug_json"])) == cfg["aug"],
+          f"view 1 holes: {st['occluded']}, mean realised {np.mean(st['hidden_realised']):.2f}")
+    off = json.loads(json.dumps(cfg["aug"]))
+    off["occlusion"]["on"] = False
+    try:
+        TR.TokenCache(os.path.join(tmp, "cache"), ["train_0000"], off)
+        refused = False
+    except AssertionError:
+        refused = True
+    check("arm B: training refuses a token cache made with another augmentation recipe", refused)
+
+
 def tiny_cfg(root, arm, out_cache=None):
     cfg = json.load(open(os.path.join(TRAIN, "configs", {"A": "arm_a.json", "B_full": "arm_b_full.json",
                                                             "B_small": "arm_b_small.json"}[arm])))
@@ -282,6 +507,19 @@ def test_eval(root, tmp):
     check("evaluate: val clips -> pred.json (track-pred/1) scored by track/score.py unchanged; summary keys",
           pj["format"] == "track-pred/1" and pj["n_frames"] == 50 and sm["frames"] == 2 * 49
           and set(sm) >= {"median", "over30", "ratio", "roll_ratio"}, json.dumps({k: round(v, 2) if isinstance(v, float) else v for k, v in sm.items()}))
+    sh = EV.eval_val(m, os.path.join(tmp, "ev"), "cpu", root, holes=True)
+    dd = os.path.join(tmp, "disc", "val", "val_disc")
+    disc_clip(np.random.default_rng(4), d=dd)  # anchor projections fall on the mask, as in rendered clips
+    clip = D.Clip(dd)
+    (i1, c1), (i2, c2) = EV.val_holes(clip), EV.val_holes(clip)
+    clean = np.stack([clip.crop(k) for k in range(clip.n)]) / 255.0
+    c1 = np.array(c1)
+    inr = np.mean((c1 >= 0.3 - 1e-3) & (c1 <= 0.6 + 1e-3))
+    check("evaluate val_holes (positive control): same holes on every call; white capsule holes on every frame at "
+          "total hidden share 0.3-0.6; scored like val", np.array_equal(i1, i2) and c1.tolist() == list(c2)
+          and np.all((i1 == 1.0).sum((1, 2, 3)) > (clean == 1.0).sum((1, 2, 3))) and inr >= 0.9
+          and sh["frames"] == 2 * 49 and os.path.exists(os.path.join(tmp, "ev", "val_holes", "val_0000", "pred.json")),
+          f"disc clip: share of frames at 0.3-0.6 {inr:.2f}, median {np.median(c1):.2f}")
     for d, med in (("stock", sm["median"]), ("run/eval", 0.6 * sm["median"])):
         os.makedirs(os.path.join(tmp, "sr", d), exist_ok=True)
         json.dump({"val": dict(sm, median=med)}, open(os.path.join(tmp, "sr", d, "summary.json"), "w"))
@@ -310,9 +548,12 @@ def main():
         root = os.path.join(tmp, "clips")
         write_fake_clips(root)
         test_loader(root)
+        test_occlusion(root)
+        test_hole_edges()
         test_lora()
         test_resume(root, tmp, "A")
         test_resume(root, tmp, "B_full")
+        test_cache_occlusion(root, tmp)
         test_head_lora()
         test_resume(root, tmp, "B_small")
         test_eval(root, tmp)

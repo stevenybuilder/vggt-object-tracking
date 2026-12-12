@@ -10,6 +10,8 @@ Four arms, all trained on the re-aimed 336 x 336 crops in `sim/out/pilot_v1`, wi
 
 The labels are derived in `LABELS.md`.
 
+Occlusion augmentation (tick 013, Pilot): `aug.occlusion` in all three configs, `"on": false` gives the earlier outputs bit for bit. White in-mask erasing in `data.augment_clip`, before the roll warp: 1-3 finger capsules anchored to object points (plus a blob on 30% of views), total hidden share U(0.05, 0.55) ± 0.05, cap 0.7, from its own random stream (seed, clip, view). Half of the views training samples carry holes: arm A p 0.5; arm B's cache (`cache_tokens.view_images`, the same function) erases views 1..K-1 with p 0.5·K/(K-1), stores the realised hidden share, and `train.py` refuses a cache made with another `aug` block. Train logs carry `occluded` and `hidden` per sample. Realised mix and contact sheet on the rendered clips: `.venv-train/bin/python train/check_occlusion.py` (writes `sim/out/pilot_v1/_checks/occlusion_mix.json`, `occlusion_sheet.jpg`). Positive control for the on/off run: `evaluate.py --what val_holes` (val clips, capsule holes at 0.3-0.6, fixed seed).
+
 ## Tests (CPU, Mac)
 ```
 .venv-train/bin/python train/tests/run_all.py

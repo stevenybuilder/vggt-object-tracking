@@ -1,5 +1,5 @@
 {
- "_doc": "R1-pilot arm A: rank-8 LoRA (alpha 32, PANY 2606.23634) on attn.qkv + attn.proj of the 24 global-attention blocks; all else frozen. AdamW lr 1e-4 (2606.23634), weight decay 1e-2 and 10% linear warm-up (SEAR 2603.18774), cosine to 0 (VGGT default.yaml shape). Camera loss as VGGT training/loss.py (l1, T 1.0, R 1.0, FoV 0.5, gamma 0.6, weight 5.0), every frame kept. Replay: on 15% of updates, add the camera loss on one clip's 8 whole frames with stock VGGT's own output (adapters off) as target (2611.06849 mixes 15% of every batch).",
+ "_doc": "R1-pilot arm A: rank-8 LoRA (alpha 32, PANY 2606.23634) on attn.qkv + attn.proj of the 24 global-attention blocks; all else frozen. AdamW lr 1e-4 (2606.23634), weight decay 1e-2 and 10% linear warm-up (SEAR 2603.18774), cosine to 0 (VGGT default.yaml shape). Camera loss as VGGT training/loss.py (l1, T 1.0, R 1.0, FoV 0.5, gamma 0.6, weight 5.0), every frame kept. Replay: on 15% of updates, add the camera loss on one clip's 8 whole frames with stock VGGT's own output (adapters off) as target (2611.06849 mixes 15% of every batch). White in-mask erasing (aug.occlusion, tick 013 Pilot): on views that carry holes, 1-3 finger capsules (+ a blob with p 0.3) anchored to object points, target total hidden share U(0.05, 0.55) +- 0.05, cap 0.7; half of the views training samples carry holes (arm A p 0.5, arm B cache views 1..K-1 p 0.5 K/(K-1)).",
  "arm": "A",
  "seed": 0,
  "data_root": "sim/out/pilot_v1",
@@ -56,6 +56,35 @@
    "brightness": 0.2,
    "contrast": 0.2,
    "saturation": 0.2
+  },
+  "occlusion": {
+   "on": true,
+   "sampled_share": 0.5,
+   "h_range": [
+    0.05,
+    0.55
+   ],
+   "drift": 0.05,
+   "cap": 0.7,
+   "n_capsules": [
+    1,
+    3
+   ],
+   "width_frac": [
+    0.12,
+    0.25
+   ],
+   "p_blob": 0.3,
+   "p_blob_only": 0.5,
+   "blob_width_frac": [
+    0.5,
+    0.9
+   ],
+   "blob_aspect": [
+    0.6,
+    1.5
+   ],
+   "max_reach": 1.0
   }
  },
  "replay": {

@@ -1,11 +1,15 @@
 """R1-pilot evaluation. Writes our pred.json format (track-pred/1, R_rel_cam) so track/score.py runs unchanged.
 
-  python train/evaluate.py --model stock --what val,hot3d,tum --out train/runs/stock/eval
+  python train/evaluate.py --model stock --what val,hot3d,tum --out train/runs/stock/eval    (add val_holes: positive control)
   python train/evaluate.py --model A --ckpt train/runs/arm_a/ckpt/step_001000.pt --what val,hot3d,tum --out train/runs/arm_a/eval
   python train/evaluate.py --model B --ckpt train/runs/arm_b_small/ckpt/step_001000.pt --what val,hot3d,tum --out train/runs/arm_b_small/eval   (same for arm_b_full)
   python train/evaluate.py --stop_rules --stock train/runs/stock/eval --run train/runs/arm_a   (CPU, Mac or runtime)
 
 val    the 100 validation clips (sim/out/pilot_v1/val), all 50 crops, no augmentation; gt.json written beside pred.json.
+val_holes  positive control for the occlusion augmentation (tick 013): the same clips with white capsule holes at total
+       hidden share 0.3-0.6 (data.occlusion_holes, capsules only), fixed seed, so every model sees the same holes.
+       The augmentation-on run must beat the off run here, or it was not active. gt.json "hand_coverage" = the realised
+       share. CPU or GPU; no other inputs.
 hot3d  the 83 HOT3D dev tracks at 336 x 336, inputs made exactly as tools/colab/res_driver.py (it is imported and its
        run_call used; only the model weights differ). Runtime only (needs data/hot3d_scans + the stored V).
 tum    regression on whole frames: TUM RGB-D fr3 walking sequences. Licence (dataset page, read 2026-12-12): "Unless
@@ -28,6 +32,7 @@ import glob
 import json
 import os
 import sys
+import zlib
 
 import numpy as np
 
@@ -41,6 +46,8 @@ from score_res_gate import ang, roll, stats  # noqa: E402
 
 TUM_SEQS = ["walking_xyz", "walking_static", "walking_halfsphere", "walking_rpy"]
 STOCK_HOT3D_336 = {"median": 23.2, "over30": 41.0, "ratio": 0.67, "roll_ratio": 0.28}  # ledger SIZE line
+HOLES_SEED = 20261212  # val_holes: one fixed set of holes per clip (seeded by the clip id) for every model
+HOLES = {"on": True, "h_range": [0.3, 0.6], "h_clamp": [0.3, 0.6], "p_blob": 0.0}  # over data.OCC_DEFAULTS
 
 
 # ----------------------------------------------------------------------------- model
@@ -141,26 +148,50 @@ def paired(stock_rows, model_rows, n_boot=2000, seed=0):
 
 
 # ----------------------------------------------------------------------------- sets
-def eval_val(m, out, device, data_root):
+def val_holes(clip):
+    """val_holes inputs: all 50 crops with white capsule holes (h ~ U(0.3, 0.6) per clip, +-0.05 drift clamped to
+    0.3-0.6), float32 [0,1], and the realised total hidden share per frame."""
+    import data as D
+    idx = np.arange(clip.n)
+    ims = np.stack([clip.crop(k) for k in idx]).astype(np.float32) / 255.0
+    occ = D.occ_inputs(clip, idx, (HOLES_SEED, zlib.crc32(clip.id.encode())), 1.0)
+    masks = np.stack([clip.mask(k) for k in idx])
+    holes, info = D.occlusion_holes(occ, masks, clip.K, {**D.OCC_DEFAULTS, **HOLES})
+    for i in range(clip.n if holes is not None else 0):
+        ims[i][D.hole_white(holes[i], masks[i] & ~holes[i])] = 1.0
+    return ims, info["hidden_realised"]
+
+
+def eval_val(m, out, device, data_root, holes=False):
     import data as D
     import model as M  # noqa: F401  (puts the VGGT repo on sys.path)
-    items = []
+    items, sub, cover = [], "val_holes" if holes else "val", []
     for d in D.list_clips(data_root, "val"):
         clip = D.Clip(d)
-        od = os.path.join(out, "val", clip.id)
+        od = os.path.join(out, sub, clip.id)
         os.makedirs(od, exist_ok=True)
+        if holes:
+            ims, hc = val_holes(clip)
+            cover += hc[1:]
+        else:
+            ims, hc = np.stack([clip.crop(k) for k in range(clip.n)]).astype(np.float32) / 255.0, clip.hidden
         Rg = clip.T[:, :3, :3] @ clip.T[0, :3, :3].T
         json.dump({"frames": [{"index": k, "R_rel_cam": Rg[k].tolist(), "T_cam_obj": clip.T[k].tolist(),
                                "t_s": clip.t_s[k], "turn_deg": float(C.angle_deg(Rg[k])),
-                               "hand_coverage": clip.hidden[k]} for k in range(clip.n)],
+                               "hand_coverage": hc[k]} for k in range(clip.n)],
                    "source": {"sequence_id": clip.id}},
                   open(os.path.join(od, "gt.json"), "w"))
-        ims = np.stack([clip.crop(k) for k in range(clip.n)]).astype(np.float32) / 255.0
         R, _, _ = predict_R_rel(m, ims, clip.V, device)
-        write_pred(os.path.join(od, "pred.json"), od, R, "vggt_pilot")
+        write_pred(os.path.join(od, "pred.json"), od, R, "vggt_pilot",
+                   {"val_holes": dict(HOLES, seed=HOLES_SEED)} if holes else None)
         grp = json.load(open(os.path.join(d, "clip.json"))).get("object", clip.id)  # 5 val clips per object
         items.append((os.path.join(od, "pred.json"), od, clip.V, grp))
-    return summarise(items, os.path.join(out, "val_per_frame.jsonl"))
+    s = summarise(items, os.path.join(out, f"{sub}_per_frame.jsonl"))
+    if holes:
+        c = np.array([np.nan if x is None else x for x in cover], float)
+        s.update(hidden_share_median=float(np.nanmedian(c)), share_frames_hidden_0p3_to_0p6=float(
+            np.nanmean((c >= 0.3 - 1e-3) & (c <= 0.6 + 1e-3))))  # erased pixel counts are floored
+    return s
 
 
 def eval_hot3d(vm_arm, ckpt, out):
@@ -297,10 +328,12 @@ def main(argv=None):
     sp = os.path.join(a.out, "summary.json")
     summ = json.load(open(sp)) if os.path.exists(sp) else {}
     what = a.what.split(",")
-    if "val" in what or "tum" in what:
+    if "val" in what or "val_holes" in what or "tum" in what:
         m = apply_trained(M.load_stock(device), a.model, a.ckpt)
         if "val" in what:
             summ["val"] = eval_val(m, a.out, device, a.data_root)
+        if "val_holes" in what:
+            summ["val_holes"] = eval_val(m, a.out, device, a.data_root, holes=True)
         if "tum" in what:
             summ["tum"] = eval_tum(m, device, a.tum_root)
         json.dump(summ, open(sp, "w"), indent=1)

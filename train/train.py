@@ -111,8 +111,9 @@ def batch_arm_a(cfg, clips, step):
     rng = np.random.default_rng([cfg["seed"], step])
     pick = rng.choice(len(clips), cfg["clips_per_update"], replace=False)
     ims, ext, Ks, info = [], [], [], []
-    for i in pick:
-        a, e, k, inf = D.training_sample(clips[i], rng, cfg["frames_per_clip"], cfg["aug"])
+    for i in pick:  # every arm A sample is an augmented view, so the erasing p is sampled_share itself
+        a, e, k, inf = D.training_sample(clips[i], rng, cfg["frames_per_clip"], cfg["aug"],
+                                         occ_key=(cfg["seed"], step, int(i)), occ_p=D.occlusion_p(cfg["aug"]))
         ims.append(a), ext.append(e), Ks.append(k), info.append(inf)
     replay = cfg["replay"]["on"] and rng.uniform() < cfg["replay"]["p"]
     full = clips[pick[0]].full_frames() if replay else None
@@ -121,11 +122,18 @@ def batch_arm_a(cfg, clips, step):
 
 class TokenCache:
     """Arm B cache written by cache_tokens.py: <cache>/<clip_id>.npz with tok (K,50,C) f32, ext (K,50,3,4),
-    K (50,3,3), hw (2,), full_tok (F,C), full_pose (F,9)."""
-    def __init__(self, d, ids):
+    K (50,3,3), hw (2,), full_tok (F,C), full_pose (F,9); with the erasing on also occluded (K,), hidden_realised
+    (K,50) and aug_json, the aug block the views were made with (must equal the config's)."""
+    def __init__(self, d, ids, aug=None):
         self.files = [os.path.join(d, f"{i}.npz") for i in ids]
         miss = [f for f in self.files if not os.path.exists(f)]
         assert not miss, f"{len(miss)} clips missing from the token cache, e.g. {miss[:2]}"
+        if aug is not None and self.files:  # arm B's augmentation lives in the cache: refuse one made with another
+            z = np.load(self.files[0])
+            on = aug.get("occlusion", {}).get("on", False)
+            got = json.loads(str(z["aug_json"])) if "aug_json" in z.files else None
+            assert (got == aug) if on else not (got or {}).get("occlusion", {}).get("on", False), \
+                f"token cache {d} was made with aug {got}, config has {aug}: rebuild the cache"
 
     def __len__(self):
         return len(self.files)
@@ -145,6 +153,8 @@ def batch_arm_b(cfg, cache, step):
         tok.append(z["tok"][v, idx]), ext.append(z["ext"][v, idx]), Ks.append(z["K"][idx])
         hw = tuple(int(x) for x in z["hw"])
         info.append({"clip": os.path.basename(cache.files[i]), "view": v, "frames": idx.tolist()})
+        if "hidden_realised" in z.files:
+            info[-1].update(occluded=bool(z["occluded"][v]), hidden=z["hidden_realised"][v, idx].tolist())
     replay = None
     if cfg["replay"]["on"] and rng.uniform() < cfg["replay"]["p"]:
         z = cache.get(pick[0])
@@ -240,7 +250,7 @@ def main(argv=None):
         source = lambda s: batch_arm_a(cfg, clips, s)  # noqa: E731
     else:
         ids = [os.path.basename(d) for d in D.list_clips(root, "train")][: cfg.get("n_clips") or None]
-        cache = TokenCache(os.path.join(M.ROOT, cfg["cache_dir"]), ids)
+        cache = TokenCache(os.path.join(M.ROOT, cfg["cache_dir"]), ids, cfg["aug"])
         source = lambda s: batch_arm_b(cfg, cache, s)  # noqa: E731
     end = min(total, a.measure) if a.measure else total
     cuda = a.device.startswith("cuda")
@@ -264,6 +274,10 @@ def main(argv=None):
         times.append(dt)
         lg.update(step=step + 1, s_update=round(dt, 4), s_data=round(t_data, 4), time=time.time(),
                   peak_mib=torch.cuda.max_memory_allocated() / 2**20 if cuda else None)
+        if cfg["aug"].get("occlusion", {}).get("on", False):  # realised hidden share per sample and frame
+            inf = b[3] if cfg["arm"] == "A" else b[4]
+            lg.update(occluded=[i.get("occluded") for i in inf],
+                      hidden=[[None if h is None or h != h else round(h, 4) for h in i.get("hidden") or []] for i in inf])
         peaks.append(lg["peak_mib"])
         log.write(json.dumps(lg) + "\n")
         log.flush()
