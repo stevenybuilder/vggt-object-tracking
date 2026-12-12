@@ -1,0 +1,865 @@
+{
+ "frozen_at": "2026-12-11 20:18 ET",
+ "rule": "test = HOT3D train_aria clips whose recording (clip_definitions.json sequence_id) is one of the 27 recordings in HaWoR's HOT3D evaluation download command (README, 'Download HOT3D'), minus every recording that any of the 83 already-scored dev tracks came from. Unit of independence for intervals = recording.",
+ "sources": {
+  "clip_splits.json": {
+   "url": "https://huggingface.co/datasets/bop-benchmark/hot3d/resolve/main/clip_splits.json",
+   "sha256": "54067720be3645aff6e9d79dcba2bd8d1c6d3f91e1dfba2cfae42da9ec5f497c"
+  },
+  "clip_definitions.json": {
+   "url": "https://huggingface.co/datasets/bop-benchmark/hot3d/resolve/main/clip_definitions.json",
+   "sha256": "b9b50b30934c548e55a0400ef076eeb25f937b574fe2b205c5dcaccb4e4ab610"
+  },
+  "hot3d_repo_revision": "30fe9674782f32e1e5edba98476b6ff4300132c5 (lastModified 2025-09-29)",
+  "hawor_readme": {
+   "url": "https://github.com/ThunderVVV/HaWoR/blob/main/README.md",
+   "raw_url": "https://raw.githubusercontent.com/ThunderVVV/HaWoR/main/README.md",
+   "last_commit_touching_readme": "66c7d4108d58a716deccd192cb7645170cdc7bd7 (2026-04-16)",
+   "sha256": "d676214a32b02524091356143f098106b39c158a6e31e53f7e6f8cf52141c374"
+  },
+  "dev_tracks": "track/results_hot3d/_runtime_logs/tracks_done.json"
+ },
+ "hawor_recordings": [
+  "P0001_a68492d5",
+  "P0001_9b6feab7",
+  "P0014_8254f925",
+  "P0011_76ea6d47",
+  "P0014_84ea2dcc",
+  "P0001_8d136980",
+  "P0012_476bae57",
+  "P0012_130a66e1",
+  "P0014_24cb3bf0",
+  "P0010_1c9fe708",
+  "P0002_2ea9af5b",
+  "P0011_11475e24",
+  "P0010_0ecbf39f",
+  "P0010_160e551c",
+  "P0015_42b8b389",
+  "P0012_915e71c6",
+  "P0002_65085bfc",
+  "P0011_47878e48",
+  "P0011_cee8fe4f",
+  "P0002_016222d1",
+  "P0012_d85e10f6",
+  "P0012_119de519",
+  "P0010_41c4c626",
+  "P0012_f7e3880b",
+  "P0009_02511c2f",
+  "P0011_72efb935",
+  "P0010_924e574e"
+ ],
+ "hawor_recordings_without_train_aria_clips": [
+  "P0011_72efb935",
+  "P0012_119de519"
+ ],
+ "hawor_recordings_with_clips": {
+  "n": 25,
+  "clips": 349
+ },
+ "excluded_as_dev": [
+  "P0001_8d136980",
+  "P0001_9b6feab7",
+  "P0001_a68492d5",
+  "P0002_016222d1",
+  "P0002_2ea9af5b",
+  "P0002_65085bfc"
+ ],
+ "dev": {
+  "n_tracks_scored": 83,
+  "clip_range": [
+   1849,
+   2081
+  ],
+  "recordings": {
+   "P0001_23fa0ee8": {
+    "participant": "P0001",
+    "scored_clips": [
+     1849,
+     1851,
+     1856
+    ]
+   },
+   "P0001_624f2ba9": {
+    "participant": "P0001",
+    "scored_clips": [
+     1871,
+     1874,
+     1878
+    ]
+   },
+   "P0001_8d136980": {
+    "participant": "P0001",
+    "scored_clips": [
+     1884,
+     1885,
+     1887,
+     1890
+    ]
+   },
+   "P0001_9b6feab7": {
+    "participant": "P0001",
+    "scored_clips": [
+     1892,
+     1894,
+     1895,
+     1900,
+     1901
+    ]
+   },
+   "P0001_a68492d5": {
+    "participant": "P0001",
+    "scored_clips": [
+     1905,
+     1907,
+     1913,
+     1917
+    ]
+   },
+   "P0001_a9d6c83d": {
+    "participant": "P0001",
+    "scored_clips": [
+     1929,
+     1932,
+     1933,
+     1941
+    ]
+   },
+   "P0001_b2bcbe28": {
+    "participant": "P0001",
+    "scored_clips": [
+     1945,
+     1949,
+     1951,
+     1952,
+     1956
+    ]
+   },
+   "P0001_f6cc0cc8": {
+    "participant": "P0001",
+    "scored_clips": [
+     1964,
+     1967,
+     1970
+    ]
+   },
+   "P0002_016222d1": {
+    "participant": "P0002",
+    "scored_clips": [
+     1973,
+     1974,
+     1976,
+     1978,
+     1980,
+     1982,
+     1989
+    ]
+   },
+   "P0002_2ea9af5b": {
+    "participant": "P0002",
+    "scored_clips": [
+     1992,
+     1993,
+     1994,
+     1995,
+     1996,
+     1998,
+     2004,
+     2005,
+     2006,
+     2007
+    ]
+   },
+   "P0002_59a84a3a": {
+    "participant": "P0002",
+    "scored_clips": [
+     2009,
+     2019
+    ]
+   },
+   "P0002_65085bfc": {
+    "participant": "P0002",
+    "scored_clips": [
+     2026,
+     2027,
+     2028,
+     2033,
+     2034,
+     2035,
+     2041
+    ]
+   },
+   "P0002_c68438ce": {
+    "participant": "P0002",
+    "scored_clips": [
+     2046,
+     2050,
+     2052,
+     2056
+    ]
+   },
+   "P0003_1fa0bb65": {
+    "participant": "P0003",
+    "scored_clips": [
+     2059,
+     2060,
+     2062,
+     2063
+    ]
+   },
+   "P0003_5766eae8": {
+    "participant": "P0003",
+    "scored_clips": [
+     2065,
+     2066,
+     2067,
+     2068,
+     2069,
+     2074,
+     2076,
+     2081
+    ]
+   }
+  },
+  "note": "Every recording any scored dev track came from is excluded from test, whether or not HaWoR lists it."
+ },
+ "test": {
+  "n_recordings": 19,
+  "n_clips": 250,
+  "participants": {
+   "P0009": 12,
+   "P0010": 54,
+   "P0011": 55,
+   "P0012": 54,
+   "P0014": 64,
+   "P0015": 11
+  },
+  "recordings": {
+   "P0009_02511c2f": {
+    "participant": "P0009",
+    "clips": [
+     2196,
+     2197,
+     2198,
+     2199,
+     2200,
+     2201,
+     2202,
+     2203,
+     2204,
+     2205,
+     2206,
+     2207
+    ]
+   },
+   "P0010_0ecbf39f": {
+    "participant": "P0010",
+    "clips": [
+     2432,
+     2433,
+     2434,
+     2435,
+     2436,
+     2437,
+     2438,
+     2439,
+     2440,
+     2441,
+     2442,
+     2443,
+     2444,
+     2445,
+     2446,
+     2447,
+     2448,
+     2449,
+     2450,
+     2451
+    ]
+   },
+   "P0010_160e551c": {
+    "participant": "P0010",
+    "clips": [
+     2468,
+     2469,
+     2470,
+     2471,
+     2472,
+     2473,
+     2474,
+     2475,
+     2476,
+     2477,
+     2478
+    ]
+   },
+   "P0010_1c9fe708": {
+    "participant": "P0010",
+    "clips": [
+     2479,
+     2480,
+     2481,
+     2482,
+     2483,
+     2484,
+     2485,
+     2486,
+     2487,
+     2488,
+     2489
+    ]
+   },
+   "P0010_41c4c626": {
+    "participant": "P0010",
+    "clips": [
+     2490,
+     2491
+    ]
+   },
+   "P0010_924e574e": {
+    "participant": "P0010",
+    "clips": [
+     2508,
+     2509,
+     2510,
+     2511,
+     2512,
+     2513,
+     2514,
+     2515,
+     2516,
+     2517
+    ]
+   },
+   "P0011_11475e24": {
+    "participant": "P0011",
+    "clips": [
+     2596,
+     2597,
+     2598,
+     2599,
+     2600,
+     2601,
+     2602,
+     2603,
+     2604,
+     2605,
+     2606
+    ]
+   },
+   "P0011_47878e48": {
+    "participant": "P0011",
+    "clips": [
+     2624,
+     2625,
+     2626,
+     2627,
+     2628,
+     2629,
+     2630,
+     2631,
+     2632,
+     2633,
+     2634,
+     2635,
+     2636,
+     2637,
+     2638,
+     2639,
+     2640,
+     2641
+    ]
+   },
+   "P0011_76ea6d47": {
+    "participant": "P0011",
+    "clips": [
+     2659,
+     2660,
+     2661,
+     2662,
+     2663,
+     2664,
+     2665,
+     2666,
+     2667,
+     2668,
+     2669,
+     2670,
+     2671,
+     2672,
+     2673,
+     2674
+    ]
+   },
+   "P0011_cee8fe4f": {
+    "participant": "P0011",
+    "clips": [
+     2736,
+     2737,
+     2738,
+     2739,
+     2740,
+     2741,
+     2742,
+     2743,
+     2744,
+     2745
+    ]
+   },
+   "P0012_130a66e1": {
+    "participant": "P0012",
+    "clips": [
+     2816,
+     2817,
+     2818,
+     2819,
+     2820,
+     2821,
+     2822,
+     2823,
+     2824,
+     2825
+    ]
+   },
+   "P0012_476bae57": {
+    "participant": "P0012",
+    "clips": [
+     2850,
+     2851,
+     2852,
+     2853,
+     2854,
+     2855,
+     2856,
+     2857,
+     2858,
+     2859,
+     2860,
+     2861,
+     2862,
+     2863
+    ]
+   },
+   "P0012_915e71c6": {
+    "participant": "P0012",
+    "clips": [
+     2892,
+     2893,
+     2894,
+     2895,
+     2896,
+     2897,
+     2898,
+     2899,
+     2900,
+     2901
+    ]
+   },
+   "P0012_d85e10f6": {
+    "participant": "P0012",
+    "clips": [
+     2974,
+     2975,
+     2976,
+     2977,
+     2978,
+     2979,
+     2980,
+     2981,
+     2982,
+     2983,
+     2984,
+     2985
+    ]
+   },
+   "P0012_f7e3880b": {
+    "participant": "P0012",
+    "clips": [
+     3029,
+     3030,
+     3031,
+     3032,
+     3033,
+     3034,
+     3035,
+     3036
+    ]
+   },
+   "P0014_24cb3bf0": {
+    "participant": "P0014",
+    "clips": [
+     3071,
+     3072,
+     3073,
+     3074,
+     3075,
+     3076,
+     3077,
+     3078,
+     3079,
+     3080,
+     3081,
+     3082,
+     3083,
+     3084,
+     3085,
+     3086
+    ]
+   },
+   "P0014_8254f925": {
+    "participant": "P0014",
+    "clips": [
+     3118,
+     3119,
+     3120,
+     3121,
+     3122,
+     3123,
+     3124,
+     3125,
+     3126,
+     3127,
+     3128,
+     3129,
+     3130,
+     3131,
+     3132,
+     3133,
+     3134,
+     3135,
+     3136,
+     3137,
+     3138,
+     3139
+    ]
+   },
+   "P0014_84ea2dcc": {
+    "participant": "P0014",
+    "clips": [
+     3140,
+     3141,
+     3142,
+     3143,
+     3144,
+     3145,
+     3146,
+     3147,
+     3148,
+     3149,
+     3150,
+     3151,
+     3152,
+     3153,
+     3154,
+     3155,
+     3156,
+     3157,
+     3158,
+     3159,
+     3160,
+     3161,
+     3162,
+     3163,
+     3164,
+     3165
+    ]
+   },
+   "P0015_42b8b389": {
+    "participant": "P0015",
+    "clips": [
+     3247,
+     3248,
+     3249,
+     3250,
+     3251,
+     3252,
+     3253,
+     3254,
+     3255,
+     3256,
+     3257
+    ]
+   }
+  },
+  "clip_ids": [
+   2196,
+   2197,
+   2198,
+   2199,
+   2200,
+   2201,
+   2202,
+   2203,
+   2204,
+   2205,
+   2206,
+   2207,
+   2432,
+   2433,
+   2434,
+   2435,
+   2436,
+   2437,
+   2438,
+   2439,
+   2440,
+   2441,
+   2442,
+   2443,
+   2444,
+   2445,
+   2446,
+   2447,
+   2448,
+   2449,
+   2450,
+   2451,
+   2468,
+   2469,
+   2470,
+   2471,
+   2472,
+   2473,
+   2474,
+   2475,
+   2476,
+   2477,
+   2478,
+   2479,
+   2480,
+   2481,
+   2482,
+   2483,
+   2484,
+   2485,
+   2486,
+   2487,
+   2488,
+   2489,
+   2490,
+   2491,
+   2508,
+   2509,
+   2510,
+   2511,
+   2512,
+   2513,
+   2514,
+   2515,
+   2516,
+   2517,
+   2596,
+   2597,
+   2598,
+   2599,
+   2600,
+   2601,
+   2602,
+   2603,
+   2604,
+   2605,
+   2606,
+   2624,
+   2625,
+   2626,
+   2627,
+   2628,
+   2629,
+   2630,
+   2631,
+   2632,
+   2633,
+   2634,
+   2635,
+   2636,
+   2637,
+   2638,
+   2639,
+   2640,
+   2641,
+   2659,
+   2660,
+   2661,
+   2662,
+   2663,
+   2664,
+   2665,
+   2666,
+   2667,
+   2668,
+   2669,
+   2670,
+   2671,
+   2672,
+   2673,
+   2674,
+   2736,
+   2737,
+   2738,
+   2739,
+   2740,
+   2741,
+   2742,
+   2743,
+   2744,
+   2745,
+   2816,
+   2817,
+   2818,
+   2819,
+   2820,
+   2821,
+   2822,
+   2823,
+   2824,
+   2825,
+   2850,
+   2851,
+   2852,
+   2853,
+   2854,
+   2855,
+   2856,
+   2857,
+   2858,
+   2859,
+   2860,
+   2861,
+   2862,
+   2863,
+   2892,
+   2893,
+   2894,
+   2895,
+   2896,
+   2897,
+   2898,
+   2899,
+   2900,
+   2901,
+   2974,
+   2975,
+   2976,
+   2977,
+   2978,
+   2979,
+   2980,
+   2981,
+   2982,
+   2983,
+   2984,
+   2985,
+   3029,
+   3030,
+   3031,
+   3032,
+   3033,
+   3034,
+   3035,
+   3036,
+   3071,
+   3072,
+   3073,
+   3074,
+   3075,
+   3076,
+   3077,
+   3078,
+   3079,
+   3080,
+   3081,
+   3082,
+   3083,
+   3084,
+   3085,
+   3086,
+   3118,
+   3119,
+   3120,
+   3121,
+   3122,
+   3123,
+   3124,
+   3125,
+   3126,
+   3127,
+   3128,
+   3129,
+   3130,
+   3131,
+   3132,
+   3133,
+   3134,
+   3135,
+   3136,
+   3137,
+   3138,
+   3139,
+   3140,
+   3141,
+   3142,
+   3143,
+   3144,
+   3145,
+   3146,
+   3147,
+   3148,
+   3149,
+   3150,
+   3151,
+   3152,
+   3153,
+   3154,
+   3155,
+   3156,
+   3157,
+   3158,
+   3159,
+   3160,
+   3161,
+   3162,
+   3163,
+   3164,
+   3165,
+   3247,
+   3248,
+   3249,
+   3250,
+   3251,
+   3252,
+   3253,
+   3254,
+   3255,
+   3256,
+   3257
+  ]
+ },
+ "converter_rows_already_on_mac_for_test_clips": {
+  "clips": [
+   2196,
+   2197,
+   2198,
+   2199,
+   2200,
+   2201,
+   2202,
+   2203,
+   2204,
+   2205,
+   2206,
+   2207,
+   2432,
+   2433,
+   2434,
+   2435,
+   2436,
+   2437,
+   2438,
+   2439,
+   2440,
+   2442
+  ],
+  "note": "The earlier dev run's CPU converter wrote selection rows (which objects qualify, check numbers; no model output, nothing scored) for clips 001849-002442; these test clips are among them. Kept in test: no VGGT result on them was ever produced or looked at."
+ },
+ "track_rule": "one track per (clip, object instance) that passes track/hot3d_to_scan.py's selection and both converter checks at its defaults (stride 3 -> 50 frames, min_rot_deg 30, min_bbox_px 80, iou_min 0.85, gyro_tol_deg 0.5)",
+ "subsample_rule": "Keep every eligible track (expected about 90: 0.36 eligible tracks per clip over the 593 converted dev-range clips). Only if more than 260 tracks are eligible (3 calls x ~18 s each would not fit the 3.5 h budget) draw a recording-balanced subsample of 200 with numpy default_rng(0) and record it here before any scoring."
+}
