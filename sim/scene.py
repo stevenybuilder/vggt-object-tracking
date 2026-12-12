@@ -214,6 +214,11 @@ class Rig:
         # Grip: object z (up) -> palm x, object y -> palm normal, object x -> -palm z
         R_g = np.array([[0, 0, 1.0], [0, 1.0, 0], [-1.0, 0, 0]])
         R_g = rot_axis_angle([0, 1, 0], np.deg2rad(cfg.grip_spin)) @ R_g
+        if getattr(cfg, "grip_R", None) is not None:  # pilot: any object orientation in the palm (rows = palm axes)
+            R_g = np.asarray(cfg.grip_R, float)
+        if getattr(cfg, "palm_R0", None) is not None:  # pilot: palm orientation at frame 0 given directly (world)
+            self.R_palm0 = np.asarray(cfg.palm_R0, float)
+            self.axis = self.R_palm0[:, 0].copy()
         self.bbox_min, self.bbox_max = obj_verts.min(0), obj_verts.max(0)
         self.obj_center_in_file = (self.bbox_min + self.bbox_max) / 2
         ext = self.bbox_max - self.bbox_min
@@ -243,6 +248,8 @@ def build_xml(cfg, rig, obj_key):
         (np.array([0.70, -0.35, 0.15]), 0.30, False),
         (np.array([0.10, 0.45, 0.80]), 0.25, False),
     ]
+    if getattr(cfg, "lights", None):  # pilot: random lights [(offset xyz, diffuse, castshadow), ...]
+        lights = [(np.asarray(o, float), float(dif), bool(sh)) for o, dif, sh in cfg.lights]
 
     def light_xml(pos, dirv, dif, shadow, name):
         return (f'<light name="{name}" pos="{fmt(pos)}" dir="{fmt(dirv)}" diffuse="{dif} {dif} {dif}" '
@@ -279,9 +286,9 @@ def build_xml(cfg, rig, obj_key):
     assert n == 1
 
     assets = f"""
-    <texture name="obj_tex" type="2d" file="{os.path.join(obj_dir, 'texture.png')}"/>
+    <texture name="obj_tex" type="2d" file="{os.path.join(GSO_DIR, getattr(cfg, 'texture_from', None) or gso_name, 'texture.png')}"/>
     <material name="obj_mat" texture="obj_tex" specular="0.3" shininess="0.3"/>
-    <mesh name="obj_mesh" file="{os.path.join(obj_dir, 'model.obj')}"/>
+    <mesh name="obj_mesh" file="{os.path.join(obj_dir, 'model.obj')}" scale="{fmt([getattr(cfg, 'obj_scale', 1.0)] * 3)}"/>
     <texture name="tex_wall" type="2d" file="{os.path.join(ROOM_DIR, 'wall.png')}"/>
     <texture name="tex_table" type="2d" file="{os.path.join(ROOM_DIR, 'table.png')}"/>
     <texture name="tex_floor" type="2d" file="{os.path.join(ROOM_DIR, 'floor.png')}"/>
@@ -314,7 +321,7 @@ def build_xml(cfg, rig, obj_key):
   <visual>
     <global offwidth="2048" offheight="2048"/>
     <quality shadowsize="4096"/>
-    <headlight ambient="0.22 0.22 0.22" diffuse="0 0 0" specular="0 0 0"/>
+    <headlight ambient="{fmt([getattr(cfg, 'ambient', 0.22)] * 3)}" diffuse="0 0 0" specular="0 0 0"/>
     <map znear="0.01" zfar="50"/>
   </visual>
   <statistic extent="1" center="{fmt(c)}"/>

@@ -21,7 +21,17 @@ def run(*cmd, cwd=None):
     subprocess.run(cmd, cwd=cwd, check=True)
 
 
-def main():
+def pilot_names():
+    """GSO folders of the R1-pilot object list (sim/pilot_objects.json), so a rerun keeps them checked out."""
+    f = os.path.join(S.SIM_DIR, "pilot_objects.json")
+    if not os.path.exists(f):
+        return []
+    import json
+    d = json.load(open(f))
+    return [o["name"] for sp in ("train", "val") for o in d[sp]]
+
+
+def main(extra=()):
     os.makedirs(S.ASSETS, exist_ok=True)
     men = os.path.join(S.ASSETS, "menagerie")
     if not os.path.exists(os.path.join(S.HAND_DIR, "right_hand.xml")):
@@ -33,6 +43,7 @@ def main():
         run("git", "sparse-checkout", "init", "--no-cone", cwd=gso)
     pats = ["/LICENSE", "/README.md"] + [f"/models/{name}/{f}" for name, *_ in S.OBJECTS.values()
                                          for f in ("model.obj", "model.xml", "texture.png")]
+    pats += [f"/models/{n}/{f}" for n in sorted(set(pilot_names()) | set(extra)) for f in ("model.obj", "texture.png")]
     with open(os.path.join(gso, ".git", "info", "sparse-checkout"), "w") as f:
         f.write("\n".join(pats) + "\n")
     run("git", "checkout", "-q", "HEAD", cwd=gso)

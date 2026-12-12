@@ -1,0 +1,66 @@
+{
+ "_doc": "R1-pilot arm A: rank-8 LoRA (alpha 32, PANY 2606.23634) on attn.qkv + attn.proj of the 24 global-attention blocks; all else frozen. AdamW lr 1e-4 (2606.23634), weight decay 1e-2 and 10% linear warm-up (SEAR 2603.18774), cosine to 0 (VGGT default.yaml shape). Camera loss as VGGT training/loss.py (l1, T 1.0, R 1.0, FoV 0.5, gamma 0.6, weight 5.0), every frame kept. Replay: on 15% of updates, add the camera loss on one clip's 8 whole frames with stock VGGT's own output (adapters off) as target (2611.06849 mixes 15% of every batch).",
+ "arm": "A",
+ "seed": 0,
+ "data_root": "sim/out/pilot_v1",
+ "n_clips": 1000,
+ "updates": 1000,
+ "clips_per_update": 2,
+ "frames_per_clip": 12,
+ "bf16": true,
+ "ckpt_every": 100,
+ "keep_ckpts": 2,
+ "lora": {
+  "rank": 8,
+  "alpha": 32.0,
+  "targets": [
+   "qkv",
+   "proj"
+  ]
+ },
+ "optim": {
+  "lr": 0.0001,
+  "weight_decay": 0.01,
+  "betas": [
+   0.9,
+   0.999
+  ],
+  "warmup_frac": 0.1,
+  "lr_floor_frac": 0.0,
+  "grad_clip": 1.0
+ },
+ "loss": {
+  "gamma": 0.6,
+  "w_trans": 1.0,
+  "w_rot": 1.0,
+  "w_fov": 0.5,
+  "weight": 5.0
+ },
+ "aug": {
+  "roll": {
+   "on": true,
+   "max_deg": 45.0
+  },
+  "blur": {
+   "on": true,
+   "p": 0.5,
+   "max_sigma": 1.5
+  },
+  "noise": {
+   "on": true,
+   "p": 0.5,
+   "max_std": 0.03
+  },
+  "color_jitter": {
+   "on": true,
+   "brightness": 0.2,
+   "contrast": 0.2,
+   "saturation": 0.2
+  }
+ },
+ "replay": {
+  "on": true,
+  "p": 0.15,
+  "weight": 1.0
+ }
+}

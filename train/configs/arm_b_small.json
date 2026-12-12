@@ -1,0 +1,68 @@
+{
+ "_doc": "R1-pilot arm B small: frozen backbone and frozen camera head except rank-8 LoRA (alpha 32, as arm A, PANY 2606.23634) on attn.qkv + attn.proj of the head's 4 trunk blocks; trained on the same cached tokens with the same loss, frames, updates, replay and lr schedule as arm A (lr 1e-4, wd 1e-2, 10% warm-up, cosine).",
+ "arm": "B",
+ "seed": 0,
+ "data_root": "sim/out/pilot_v1",
+ "n_clips": 1000,
+ "updates": 1000,
+ "clips_per_update": 2,
+ "frames_per_clip": 12,
+ "bf16": true,
+ "ckpt_every": 100,
+ "keep_ckpts": 2,
+ "optim": {
+  "lr": 0.0001,
+  "weight_decay": 0.01,
+  "betas": [
+   0.9,
+   0.999
+  ],
+  "warmup_frac": 0.1,
+  "lr_floor_frac": 0.0,
+  "grad_clip": 1.0
+ },
+ "loss": {
+  "gamma": 0.6,
+  "w_trans": 1.0,
+  "w_rot": 1.0,
+  "w_fov": 0.5,
+  "weight": 5.0
+ },
+ "aug": {
+  "roll": {
+   "on": true,
+   "max_deg": 45.0
+  },
+  "blur": {
+   "on": true,
+   "p": 0.5,
+   "max_sigma": 1.5
+  },
+  "noise": {
+   "on": true,
+   "p": 0.5,
+   "max_std": 0.03
+  },
+  "color_jitter": {
+   "on": true,
+   "brightness": 0.2,
+   "contrast": 0.2,
+   "saturation": 0.2
+  }
+ },
+ "replay": {
+  "on": true,
+  "p": 0.15,
+  "weight": 1.0
+ },
+ "cache_dir": "train/cache/pilot_v1_336",
+ "cache_views": 3,
+ "head_lora": {
+  "rank": 8,
+  "alpha": 32.0,
+  "targets": [
+   "qkv",
+   "proj"
+  ]
+ }
+}

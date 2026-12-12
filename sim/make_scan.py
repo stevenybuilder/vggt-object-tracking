@@ -83,7 +83,7 @@ class Scan:
             self.path = json.load(open(cfg.path))
             cfg.views = len(self.path["frames"])
         self.R_mesh = S.mesh_rot(cfg.object)  # OBJ file axes -> object axes (identity for most objects)
-        self.verts = S.read_obj_vertices(self.obj_path) @ self.R_mesh.T
+        self.verts = S.read_obj_vertices(self.obj_path) @ self.R_mesh.T * getattr(cfg, "obj_scale", 1.0)
         self.rig = S.Rig(cfg, self.verts)
         self.model = mujoco.MjModel.from_xml_string(S.build_xml(cfg, self.rig, cfg.object))
         self.data = mujoco.MjData(self.model)

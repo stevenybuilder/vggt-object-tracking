@@ -1,0 +1,1168 @@
+{
+ "rule": "GSO catalogue (kevinzakka/mujoco_scanned_objects, 1030 models) minus names containing any of the exclusion keywords (products of YCB / HO-3D / DexYCB / HOT3D / HO-Cap); seeded permutation (numpy default_rng(20261212)); first 100 that load = train, next 20 = val. Category = name keyword (the mirror has no GSO metadata).",
+ "seed": 20261212,
+ "catalogue_size": 1030,
+ "exclusion_keywords": [
+  "cheez",
+  "domino",
+  "sugar",
+  "soup",
+  "mustard",
+  "french",
+  "starkist",
+  "tuna",
+  "jell",
+  "pudding",
+  "gelatin",
+  "spam",
+  "potted",
+  "master_chef",
+  "maxwell",
+  "clorox",
+  "bleach",
+  "scrub",
+  "windex",
+  "pitcher",
+  "rubik",
+  "duplo",
+  "drill",
+  "padlock",
+  "clamp",
+  "scissor",
+  "marker",
+  "spatula",
+  "skillet",
+  "parmesan",
+  "bbq",
+  "barbecue",
+  "ranch",
+  "tomato_sauce",
+  "juice",
+  "milk",
+  "ycb",
+  "hot3d"
+ ],
+ "excluded_by_keyword": [
+  "Aroma_Stainless_Steel_Milk_Frother_2_Cup",
+  "Clorox_Premium_Choice_Gloves_SM_1_pair",
+  "Diamond_Visions_Scissors_Red",
+  "FRUIT_VEGGIE_DOMINO_GRADIENT",
+  "JUICER_SET",
+  "LEGO_Duplo_Build_and_Play_Box_4629",
+  "LEGO_Duplo_Creative_Animals_10573",
+  "Nestle_Nesquik_Chocolate_Powder_Flavored_Milk_Additive_109_Oz_Canister",
+  "Nestle_Raisinets_Milk_Chocolate_35_oz_992_g",
+  "OXO_Cookie_Spatula",
+  "Phillips_Milk_of_Magnesia_Saline_Laxative_Liquid_Original",
+  "Pony_C_Clamp_1440",
+  "Progressive_Rubber_Spatulas_3_count",
+  "Swiss_Miss_Hot_Cocoa_KCups_Milk_Chocolate_12_count",
+  "Threshold_Porcelain_Pitcher_White",
+  "Tory_Burch_Reva_Metal_Logo_Litus_Snake_Print_in_dark_BranchGold",
+  "Wilton_Pearlized_Sugar_Sprinkles_525_oz_Gold"
+ ],
+ "failed_load": [],
+ "category_mix": {
+  "train": {
+   "bottle / jar / can": 10,
+   "box / package": 9,
+   "electronics": 4,
+   "kitchen / tableware": 12,
+   "other": 17,
+   "shoe": 25,
+   "toy / figure": 23
+  },
+  "val": {
+   "bottle / jar / can": 5,
+   "kitchen / tableware": 2,
+   "other": 4,
+   "shoe": 3,
+   "toy / figure": 6
+  }
+ },
+ "train": [
+  {
+   "name": "Pokmon_Y_Nintendo_3DS_Game",
+   "category": "toy / figure",
+   "extent_m": [
+    0.1375,
+    0.1253,
+    0.0158
+   ]
+  },
+  {
+   "name": "HeavyDuty_Flashlight",
+   "category": "other",
+   "extent_m": [
+    0.0776,
+    0.0779,
+    0.2292
+   ]
+  },
+  {
+   "name": "Hilary",
+   "category": "other",
+   "extent_m": [
+    0.0827,
+    0.2355,
+    0.1722
+   ]
+  },
+  {
+   "name": "3D_Dollhouse_Swing",
+   "category": "toy / figure",
+   "extent_m": [
+    0.1048,
+    0.0953,
+    0.0921
+   ]
+  },
+  {
+   "name": "Calphalon_Kitchen_Essentials_12_Cast_Iron_Fry_Pan_Black",
+   "category": "kitchen / tableware",
+   "extent_m": [
+    0.3224,
+    0.3236,
+    0.1462
+   ]
+  },
+  {
+   "name": "11pro_SL_TRX_FG",
+   "category": "shoe",
+   "extent_m": [
+    0.0982,
+    0.2909,
+    0.1179
+   ]
+  },
+  {
+   "name": "Razer_Kraken_Pro_headset_Full_size_Black",
+   "category": "box / package",
+   "extent_m": [
+    0.1792,
+    0.1363,
+    0.2902
+   ]
+  },
+  {
+   "name": "Timberland_Mens_Earthkeepers_Casco_Bay_Suede_1Eye",
+   "category": "shoe",
+   "extent_m": [
+    0.1094,
+    0.2932,
+    0.0913
+   ]
+  },
+  {
+   "name": "REEF_BRAIDED_CUSHION",
+   "category": "shoe",
+   "extent_m": [
+    0.0945,
+    0.2517,
+    0.0567
+   ]
+  },
+  {
+   "name": "Dino_5",
+   "category": "toy / figure",
+   "extent_m": [
+    0.2197,
+    0.0846,
+    0.1124
+   ]
+  },
+  {
+   "name": "JarroSil_Activated_Silicon_5exdZHIeLAp",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.0604,
+    0.0476,
+    0.0923
+   ]
+  },
+  {
+   "name": "CHILDRENS_ROOM_NEO",
+   "category": "other",
+   "extent_m": [
+    0.1422,
+    0.2017,
+    0.1413
+   ]
+  },
+  {
+   "name": "LEUCIPPUS_ADIPURE",
+   "category": "shoe",
+   "extent_m": [
+    0.1037,
+    0.2692,
+    0.1102
+   ]
+  },
+  {
+   "name": "TWIST_SHAPE",
+   "category": "toy / figure",
+   "extent_m": [
+    0.2562,
+    0.1894,
+    0.0377
+   ]
+  },
+  {
+   "name": "My_Little_Pony_Princess_Celestia",
+   "category": "toy / figure",
+   "extent_m": [
+    0.1932,
+    0.2239,
+    0.232
+   ]
+  },
+  {
+   "name": "TOOL_BELT",
+   "category": "other",
+   "extent_m": [
+    0.2613,
+    0.1632,
+    0.1606
+   ]
+  },
+  {
+   "name": "Olive_Kids_Paisley_Pencil_Case",
+   "category": "box / package",
+   "extent_m": [
+    0.2139,
+    0.0914,
+    0.0903
+   ]
+  },
+  {
+   "name": "Metallic_Pewter_Tieks_Italian_Leather_Ballet_Flats",
+   "category": "shoe",
+   "extent_m": [
+    0.0831,
+    0.2467,
+    0.0786
+   ]
+  },
+  {
+   "name": "ASICS_GELDirt_Dog_4_SunFlameBlack",
+   "category": "shoe",
+   "extent_m": [
+    0.1037,
+    0.2843,
+    0.1097
+   ]
+  },
+  {
+   "name": "D_ROSE_773_II_hvInJwJ5HUD",
+   "category": "shoe",
+   "extent_m": [
+    0.1117,
+    0.2979,
+    0.172
+   ]
+  },
+  {
+   "name": "Office_Depot_HP_950XL_Ink_Cartridge_Black_CN045AN",
+   "category": "kitchen / tableware",
+   "extent_m": [
+    0.0853,
+    0.0497,
+    0.118
+   ]
+  },
+  {
+   "name": "PureConnect_2_Color_BlckBrllntBluNghtlfeAnthrct_Size_70",
+   "category": "shoe",
+   "extent_m": [
+    0.1193,
+    0.3228,
+    0.1335
+   ]
+  },
+  {
+   "name": "Room_Essentials_Dish_Drainer_Collapsible_White",
+   "category": "kitchen / tableware",
+   "extent_m": [
+    0.3155,
+    0.3676,
+    0.08
+   ]
+  },
+  {
+   "name": "Dell_Series_9_Color_Ink_Cartridge_MK993_High_Yield",
+   "category": "electronics",
+   "extent_m": [
+    0.0696,
+    0.0398,
+    0.1341
+   ]
+  },
+  {
+   "name": "Rayna_BootieWP",
+   "category": "shoe",
+   "extent_m": [
+    0.0873,
+    0.2413,
+    0.2007
+   ]
+  },
+  {
+   "name": "FYW_DIVISION",
+   "category": "other",
+   "extent_m": [
+    0.1213,
+    0.3063,
+    0.1743
+   ]
+  },
+  {
+   "name": "Creatine_Monohydrate",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.1287,
+    0.1287,
+    0.1838
+   ]
+  },
+  {
+   "name": "Office_Depot_HP_61Tricolor_Ink_Cartridge",
+   "category": "kitchen / tableware",
+   "extent_m": [
+    0.0856,
+    0.0501,
+    0.1184
+   ]
+  },
+  {
+   "name": "Office_Depot_HP_2_Remanufactured_Ink_Cartridges_Color_Cyan_Magenta_Yellow_3_count",
+   "category": "kitchen / tableware",
+   "extent_m": [
+    0.0849,
+    0.05,
+    0.1475
+   ]
+  },
+  {
+   "name": "3D_Dollhouse_Happy_Brother",
+   "category": "toy / figure",
+   "extent_m": [
+    0.0594,
+    0.0308,
+    0.0955
+   ]
+  },
+  {
+   "name": "Spectrum_Wall_Mount",
+   "category": "other",
+   "extent_m": [
+    0.1605,
+    0.1395,
+    0.0599
+   ]
+  },
+  {
+   "name": "Romantic_Blush_Tieks_Metallic_Italian_Leather_Ballet_Flats",
+   "category": "shoe",
+   "extent_m": [
+    0.0831,
+    0.2465,
+    0.0769
+   ]
+  },
+  {
+   "name": "Cole_Hardware_Dishtowel_BlueWhite",
+   "category": "kitchen / tableware",
+   "extent_m": [
+    0.1732,
+    0.2358,
+    0.0281
+   ]
+  },
+  {
+   "name": "Timberland_Mens_Earthkeepers_Casco_Bay_Canvas_SlipOn",
+   "category": "shoe",
+   "extent_m": [
+    0.1073,
+    0.2897,
+    0.0886
+   ]
+  },
+  {
+   "name": "TriStar_Products_PPC_Power_Pressure_Cooker_XL_in_Black",
+   "category": "other",
+   "extent_m": [
+    0.3119,
+    0.2938,
+    0.3297
+   ]
+  },
+  {
+   "name": "Philips_Sonicare_Tooth_Brush_2_count",
+   "category": "other",
+   "extent_m": [
+    0.1759,
+    0.104,
+    0.2416
+   ]
+  },
+  {
+   "name": "Vtech_Roll_Learn_Turtle",
+   "category": "toy / figure",
+   "extent_m": [
+    0.1694,
+    0.2325,
+    0.1175
+   ]
+  },
+  {
+   "name": "My_First_Wiggle_Crocodile",
+   "category": "toy / figure",
+   "extent_m": [
+    0.1972,
+    0.0666,
+    0.0609
+   ]
+  },
+  {
+   "name": "MOSAIC",
+   "category": "toy / figure",
+   "extent_m": [
+    0.2766,
+    0.164,
+    0.0194
+   ]
+  },
+  {
+   "name": "Black_Decker_Stainless_Steel_Toaster_4_Slice",
+   "category": "other",
+   "extent_m": [
+    0.2878,
+    0.3183,
+    0.1889
+   ]
+  },
+  {
+   "name": "My_Monopoly_Board_Game",
+   "category": "toy / figure",
+   "extent_m": [
+    0.4049,
+    0.0589,
+    0.2725
+   ]
+  },
+  {
+   "name": "Womens_Bluefish_2Eye_Boat_Shoe_in_Tan",
+   "category": "shoe",
+   "extent_m": [
+    0.2493,
+    0.0899,
+    0.0897
+   ]
+  },
+  {
+   "name": "Perricone_MD_AcylGlutathione_Eye_Lid_Serum",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.0798,
+    0.0562,
+    0.1078
+   ]
+  },
+  {
+   "name": "IsoRich_Soy",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.1224,
+    0.122,
+    0.1688
+   ]
+  },
+  {
+   "name": "Shaxon_100_Molded_Category_6_RJ45RJ45_Shielded_Patch_Cord_White",
+   "category": "other",
+   "extent_m": [
+    0.1748,
+    0.1748,
+    0.0605
+   ]
+  },
+  {
+   "name": "Office_Depot_Dell_Series_11_Remanufactured_Ink_Cartridge_Black",
+   "category": "kitchen / tableware",
+   "extent_m": [
+    0.0871,
+    0.0493,
+    0.1188
+   ]
+  },
+  {
+   "name": "Perricone_MD_The_Crease_Cure_Duo",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.1695,
+    0.0668,
+    0.1196
+   ]
+  },
+  {
+   "name": "U_By_Kotex_Cleanwear_Heavy_Flow_Pads_32_Ct",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.1398,
+    0.117,
+    0.1882
+   ]
+  },
+  {
+   "name": "Schleich_Bald_Eagle",
+   "category": "toy / figure",
+   "extent_m": [
+    0.0762,
+    0.0713,
+    0.0899
+   ]
+  },
+  {
+   "name": "Threshold_Ramekin_White_Porcelain",
+   "category": "other",
+   "extent_m": [
+    0.112,
+    0.1117,
+    0.0528
+   ]
+  },
+  {
+   "name": "KITCHEN_SET_CLASSIC_40HwCHfeG0H",
+   "category": "box / package",
+   "extent_m": [
+    0.1854,
+    0.1673,
+    0.1513
+   ]
+  },
+  {
+   "name": "Ecoforms_Pot_Nova_6_Turquoise",
+   "category": "kitchen / tableware",
+   "extent_m": [
+    0.1808,
+    0.1802,
+    0.1699
+   ]
+  },
+  {
+   "name": "LADYBUG_BEAD",
+   "category": "toy / figure",
+   "extent_m": [
+    0.0572,
+    0.0842,
+    0.0303
+   ]
+  },
+  {
+   "name": "Brother_Ink_Cartridge_Magenta_LC75M",
+   "category": "electronics",
+   "extent_m": [
+    0.0878,
+    0.0309,
+    0.1472
+   ]
+  },
+  {
+   "name": "Nickelodeon_The_Spongebob_Movie_PopAPart_Spongebob",
+   "category": "toy / figure",
+   "extent_m": [
+    0.2227,
+    0.1174,
+    0.1334
+   ]
+  },
+  {
+   "name": "Big_Dot_Pink_Pencil_Case",
+   "category": "electronics",
+   "extent_m": [
+    0.2138,
+    0.097,
+    0.1001
+   ]
+  },
+  {
+   "name": "Timberland_Mens_Earthkeepers_Casco_Bay_Canvas_Oxford",
+   "category": "shoe",
+   "extent_m": [
+    0.11,
+    0.2926,
+    0.0845
+   ]
+  },
+  {
+   "name": "Elephant",
+   "category": "toy / figure",
+   "extent_m": [
+    0.1914,
+    0.2099,
+    0.2705
+   ]
+  },
+  {
+   "name": "Court_Attitude",
+   "category": "shoe",
+   "extent_m": [
+    0.1213,
+    0.2901,
+    0.1752
+   ]
+  },
+  {
+   "name": "Ghost_6_Color_BlckWhtLavaSlvrCitrus_Size_80",
+   "category": "shoe",
+   "extent_m": [
+    0.1161,
+    0.2982,
+    0.1225
+   ]
+  },
+  {
+   "name": "Perricone_MD_Vitamin_C_Ester_15",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.0811,
+    0.0635,
+    0.1303
+   ]
+  },
+  {
+   "name": "Womens_Hikerfish_Boot_in_Linen_Leather_Sparkle_Suede_QktIyAkonrU",
+   "category": "shoe",
+   "extent_m": [
+    0.2489,
+    0.0897,
+    0.1925
+   ]
+  },
+  {
+   "name": "Glycerin_11_Color_AqrsDrsdnBluBlkSlvShckOrng_Size_50",
+   "category": "shoe",
+   "extent_m": [
+    0.1129,
+    0.2879,
+    0.1295
+   ]
+  },
+  {
+   "name": "Now_Designs_Snack_Bags_Bicycle_2_count",
+   "category": "box / package",
+   "extent_m": [
+    0.1905,
+    0.202,
+    0.0216
+   ]
+  },
+  {
+   "name": "Animal_Crossing_New_Leaf_Nintendo_3DS_Game",
+   "category": "toy / figure",
+   "extent_m": [
+    0.1372,
+    0.1249,
+    0.0151
+   ]
+  },
+  {
+   "name": "Mens_Tremont_Kiltie_Tassel_Loafer_in_Black_Amaretto",
+   "category": "shoe",
+   "extent_m": [
+    0.106,
+    0.295,
+    0.0928
+   ]
+  },
+  {
+   "name": "Philips_60ct_Warm_White_LED_Smooth_Mini_String_Lights",
+   "category": "other",
+   "extent_m": [
+    0.1326,
+    0.0761,
+    0.258
+   ]
+  },
+  {
+   "name": "Womens_Hikerfish_Boot_in_Black_Leopard_bVSNY1Le1sm",
+   "category": "shoe",
+   "extent_m": [
+    0.2481,
+    0.0908,
+    0.1868
+   ]
+  },
+  {
+   "name": "House_of_Cards_The_Complete_First_Season_4_Discs_DVD",
+   "category": "box / package",
+   "extent_m": [
+    0.1435,
+    0.0236,
+    0.1909
+   ]
+  },
+  {
+   "name": "BlackBlack_Nintendo_3DSXL",
+   "category": "toy / figure",
+   "extent_m": [
+    0.1555,
+    0.1368,
+    0.0905
+   ]
+  },
+  {
+   "name": "TURBOPROP_AIRPLANE_WITH_PILOT",
+   "category": "toy / figure",
+   "extent_m": [
+    0.0911,
+    0.0907,
+    0.0643
+   ]
+  },
+  {
+   "name": "Little_Big_Planet_3_Plush_Edition",
+   "category": "toy / figure",
+   "extent_m": [
+    0.1434,
+    0.0871,
+    0.1799
+   ]
+  },
+  {
+   "name": "Pokmon_X_Nintendo_3DS_Game",
+   "category": "toy / figure",
+   "extent_m": [
+    0.137,
+    0.1249,
+    0.0151
+   ]
+  },
+  {
+   "name": "Ecoforms_Planter_Pot_GP12AAvocado",
+   "category": "kitchen / tableware",
+   "extent_m": [
+    0.1183,
+    0.1186,
+    0.1127
+   ]
+  },
+  {
+   "name": "Office_Depot_Dell_Series_1_Remanufactured_Ink_Cartridge_TriColor",
+   "category": "kitchen / tableware",
+   "extent_m": [
+    0.0854,
+    0.0495,
+    0.1179
+   ]
+  },
+  {
+   "name": "Schleich_Hereford_Bull",
+   "category": "toy / figure",
+   "extent_m": [
+    0.0438,
+    0.1344,
+    0.0816
+   ]
+  },
+  {
+   "name": "SPEED_BOAT",
+   "category": "toy / figure",
+   "extent_m": [
+    0.1425,
+    0.1198,
+    0.0662
+   ]
+  },
+  {
+   "name": "Mens_Authentic_Original_Boat_Shoe_in_Navy_Leather_xgoEcZtRNmH",
+   "category": "shoe",
+   "extent_m": [
+    0.0915,
+    0.25,
+    0.081
+   ]
+  },
+  {
+   "name": "Office_Depot_Dell_Series_5_Remanufactured_Ink_Cartridge_Black",
+   "category": "kitchen / tableware",
+   "extent_m": [
+    0.0857,
+    0.0495,
+    0.1178
+   ]
+  },
+  {
+   "name": "KS_Chocolate_Cube_Box_Assortment_By_Neuhaus_2010_Ounces",
+   "category": "box / package",
+   "extent_m": [
+    0.1702,
+    0.1845,
+    0.1723
+   ]
+  },
+  {
+   "name": "Reebok_DMX_MAX_MANIA_WD_D",
+   "category": "shoe",
+   "extent_m": [
+    0.1063,
+    0.2728,
+    0.1355
+   ]
+  },
+  {
+   "name": "Sterilite_Caddy_Blue_Sky_17_58_x_12_58_x_9_14",
+   "category": "other",
+   "extent_m": [
+    0.3157,
+    0.4466,
+    0.2344
+   ]
+  },
+  {
+   "name": "Office_Depot_HP_564XL_Ink_Cartridge_Black_CN684WN",
+   "category": "kitchen / tableware",
+   "extent_m": [
+    0.0859,
+    0.0496,
+    0.1177
+   ]
+  },
+  {
+   "name": "KITCHEN_FURNITURE_SET_1",
+   "category": "box / package",
+   "extent_m": [
+    0.18,
+    0.1442,
+    0.1061
+   ]
+  },
+  {
+   "name": "BABY_CAR",
+   "category": "toy / figure",
+   "extent_m": [
+    0.0848,
+    0.0969,
+    0.0726
+   ]
+  },
+  {
+   "name": "ROAD_CONSTRUCTION_SET",
+   "category": "box / package",
+   "extent_m": [
+    0.1387,
+    0.1593,
+    0.0561
+   ]
+  },
+  {
+   "name": "Reebok_FS_HI_MINI",
+   "category": "shoe",
+   "extent_m": [
+    0.0968,
+    0.2596,
+    0.1288
+   ]
+  },
+  {
+   "name": "UGG_Classic_Tall_Womens_Boots_Chestnut_7",
+   "category": "shoe",
+   "extent_m": [
+    0.1098,
+    0.2907,
+    0.332
+   ]
+  },
+  {
+   "name": "SAMBA_HEMP",
+   "category": "shoe",
+   "extent_m": [
+    0.1022,
+    0.29,
+    0.1095
+   ]
+  },
+  {
+   "name": "Razer_Blackwidow_Tournament_Edition_Keyboard",
+   "category": "electronics",
+   "extent_m": [
+    0.366,
+    0.2198,
+    0.0469
+   ]
+  },
+  {
+   "name": "Reebok_ZIGTECH_SHARK_MAYHEM360",
+   "category": "shoe",
+   "extent_m": [
+    0.1118,
+    0.2975,
+    0.1206
+   ]
+  },
+  {
+   "name": "Sushi_Mat",
+   "category": "other",
+   "extent_m": [
+    0.1191,
+    0.2489,
+    0.0151
+   ]
+  },
+  {
+   "name": "Perricone_MD_Cold_Plasma",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.1062,
+    0.0658,
+    0.1044
+   ]
+  },
+  {
+   "name": "Wilton_PreCut_Parchment_Sheets_10_x_15_24_sheets",
+   "category": "other",
+   "extent_m": [
+    0.2737,
+    0.053,
+    0.0567
+   ]
+  },
+  {
+   "name": "RESCUE_CREW",
+   "category": "toy / figure",
+   "extent_m": [
+    0.088,
+    0.0893,
+    0.0622
+   ]
+  },
+  {
+   "name": "Room_Essentials_Fabric_Cube_Lavender",
+   "category": "other",
+   "extent_m": [
+    0.2803,
+    0.2857,
+    0.2848
+   ]
+  },
+  {
+   "name": "Nestle_Candy_19_oz_Butterfinger_Singles_116567",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.1682,
+    0.0419,
+    0.0186
+   ]
+  },
+  {
+   "name": "Marc_Anthony_Strictly_Curls_Curl_Envy_Perfect_Curl_Cream_6_fl_oz_bottle",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.0841,
+    0.056,
+    0.2235
+   ]
+  },
+  {
+   "name": "Little_Debbie_Donut_Sticks_6_cake_donuts_10_oz_total",
+   "category": "other",
+   "extent_m": [
+    0.3125,
+    0.038,
+    0.1123
+   ]
+  },
+  {
+   "name": "Thomas_Friends_Wooden_Railway_Deluxe_Track_Accessory_Pack",
+   "category": "box / package",
+   "extent_m": [
+    0.357,
+    0.2047,
+    0.0581
+   ]
+  }
+ ],
+ "val": [
+  {
+   "name": "HELICOPTER",
+   "category": "toy / figure",
+   "extent_m": [
+    0.0683,
+    0.1732,
+    0.1145
+   ]
+  },
+  {
+   "name": "Lactoferrin",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.0574,
+    0.0571,
+    0.0996
+   ]
+  },
+  {
+   "name": "Ecoforms_Quadra_Saucer_SQ1_Avocado",
+   "category": "other",
+   "extent_m": [
+    0.0871,
+    0.087,
+    0.0208
+   ]
+  },
+  {
+   "name": "Hasbro_Trivial_Pursuit_Family_Edition_Game",
+   "category": "toy / figure",
+   "extent_m": [
+    0.2046,
+    0.0636,
+    0.271
+   ]
+  },
+  {
+   "name": "Krill_Oil",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.0548,
+    0.0539,
+    0.0976
+   ]
+  },
+  {
+   "name": "Canon_Pixma_Chromalife_100_Magenta_8",
+   "category": "other",
+   "extent_m": [
+    0.0325,
+    0.0927,
+    0.1141
+   ]
+  },
+  {
+   "name": "Womens_Authentic_Original_Boat_Shoe_in_Navy_Deerskin_50lWJaLWG8R",
+   "category": "shoe",
+   "extent_m": [
+    0.259,
+    0.097,
+    0.0801
+   ]
+  },
+  {
+   "name": "QHPomegranate",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.0541,
+    0.0538,
+    0.0978
+   ]
+  },
+  {
+   "name": "Asus_Z97AR_LGA_1150_Intel_ATX_Motherboard",
+   "category": "other",
+   "extent_m": [
+    0.3341,
+    0.0727,
+    0.2677
+   ]
+  },
+  {
+   "name": "Perricoen_MD_No_Concealer_Concealer",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.0526,
+    0.0431,
+    0.1108
+   ]
+  },
+  {
+   "name": "Wilton_Easy_Layers_Cake_Pan_Set",
+   "category": "kitchen / tableware",
+   "extent_m": [
+    0.192,
+    0.0502,
+    0.1768
+   ]
+  },
+  {
+   "name": "SORTING_TRAIN",
+   "category": "toy / figure",
+   "extent_m": [
+    0.1008,
+    0.2382,
+    0.1378
+   ]
+  },
+  {
+   "name": "CAR_CARRIER_TRAIN",
+   "category": "toy / figure",
+   "extent_m": [
+    0.038,
+    0.223,
+    0.0511
+   ]
+  },
+  {
+   "name": "Mens_Authentic_Original_Boat_Shoe_in_Navy_Leather_RpT4GvUXRRP",
+   "category": "shoe",
+   "extent_m": [
+    0.2498,
+    0.0898,
+    0.081
+   ]
+  },
+  {
+   "name": "BIA_Cordon_Bleu_White_Porcelain_Utensil_Holder_900028",
+   "category": "kitchen / tableware",
+   "extent_m": [
+    0.1476,
+    0.1488,
+    0.1752
+   ]
+  },
+  {
+   "name": "Mens_Santa_Cruz_Thong_in_Chocolate_lvxYW7lek6B",
+   "category": "shoe",
+   "extent_m": [
+    0.1341,
+    0.2919,
+    0.0837
+   ]
+  },
+  {
+   "name": "JUNGLE_HEIGHT",
+   "category": "toy / figure",
+   "extent_m": [
+    0.2698,
+    0.3728,
+    0.0331
+   ]
+  },
+  {
+   "name": "Super_Mario_Kart_Super_Nintendo_Entertainment_System",
+   "category": "toy / figure",
+   "extent_m": [
+    0.1366,
+    0.0262,
+    0.0885
+   ]
+  },
+  {
+   "name": "Pepsi_Max_Cola_Zero_Calorie_12_12_fl_oz_355_ml_cans_144_fl_oz_426_lt",
+   "category": "bottle / jar / can",
+   "extent_m": [
+    0.4048,
+    0.1432,
+    0.1282
+   ]
+  },
+  {
+   "name": "SANDWICH_MEAL",
+   "category": "other",
+   "extent_m": [
+    0.1283,
+    0.1384,
+    0.0486
+   ]
+  }
+ ],
+ "licence": "Google Scanned Objects, CC BY 4.0 (see sim/PILOT_GSO_ATTRIBUTION.txt)"
+}
