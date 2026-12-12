@@ -11,7 +11,9 @@ Jobs (each fits one session planned under 2.5 h; the driver's own deadline is se
   cache_b     arm B token cache (resumable per clip), then 50 measured updates of arm B small and arm B full
   train_b     arm B small (head-trunk adapters) then arm B full (whole camera head), 1,000 updates each
   eval_stock / eval_a / eval_b   val + val_holes + HOT3D dev 336 + TUM dynamic (see train/evaluate.py); with --roll2d,
-              then the 2D roll baseline on the run's HOT3D predictions (train/roll2d.py hot3d, CPU, needs OpenCV)
+              then the 2D roll baseline on the run's HOT3D predictions (train/roll2d.py hot3d, CPU, needs OpenCV);
+              eval_stock also writes the large-turn sim precondition (train/runs/stock/eval/sim_precondition.md: stock's
+              per-turn-bin table on the val renders, path / max turn of all train + val clips), packed with eval.tar
 Every new checkpoint (arm A: every 100 updates, about 14 MB) is packed with the training log into
 _xfer/pilot/<run>/step_XXXXXX.tar + .sha256 as soon as it is written, for tools/colab/pilot_pull.py on the Mac.
 Arm B small: every checkpoint (about 5 MB). Arm B full: its 2.6 GB checkpoint is packed only at the end. Cache shards

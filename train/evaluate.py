@@ -35,6 +35,17 @@ dev 336 px, paired with stock over the 15 recordings (2,000 resamples, seed 0): 
 (d) median |given roll| on frames needing < 5 deg <= 3.6 deg; (e) median error below stock's post-hoc x1.5 rescale
 (swing kept, twist x 1.5). Reported beside them: object-balanced roll ratio, per-object table, in-depth over-turn
 (given vs needed swing angle on frames turning > 15 deg). Stock's numbers come from the same functions on stock's rows.
+Large-turn readout (ledger R1-pilot, CHANGED 2026-12-12 18:12 ET; lit/tick_015_large_turns.md). Per bin of the true turn
+from frame 0 (0-15, 15-30, 30-60, 60-90, > 90 deg): median error, share over 30 deg, mean error, median predicted / true
+turn (predicted turn = angle of R_rel_cam[k] R_rel_cam[0]^T). HOT3D dev: model minus stock median per bin, paired over the
+15 recordings with the roll rule's resampler (2,000 resamples, seed 0). Pre-registered sub-claim, SECONDARY (printed
+under the stop-rule table, never part of the go/no-go): the > 90 median falls with the paired 95% interval below 0, AND
+its ratio >= 0.6, AND the 0-15 and 15-30 medians each worsen <= 1.5 deg. Drop signal "no large-turn reading": the > 90
+median falls while its ratio stays <= 0.45. Sim precondition (written by the stock eval, sim_precondition.md): the same
+table, unpaired, on the val renders, plus the clips' median path / max turn (path = sum of frame-to-frame turns, max turn
+= largest turn from frame 0) and share of frames > 90 deg; stock's > 90 median on the renders < 20 deg = "sim carries no
+large-turn failure", >= 60 deg = "sim carries it".
+  python train/evaluate.py --clip_motion     (CPU: path / max turn of the pilot clips under --data_root)
 """
 import argparse
 import glob
@@ -61,6 +72,10 @@ HOLES = {"on": True, "h_range": [0.3, 0.6], "h_clamp": [0.3, 0.6], "p_blob": 0.0
 ROLL_RULE = {"roll_err_max": 13.0, "same_sign_min": 0.80, "ratio_band": (0.45, 1.1), "guard_max": 3.6, "rescale": 1.5,
              "obj_min_roll_frames": 20}  # ledger R1-pilot, CHANGED 2026-12-12 17:17 ET
 STORED = os.path.join(ROOT, "track", "results_hot3d")  # stock VGGT's stored HOT3D-dev runs
+TURN_BINS = (("0-15", 0, 15), ("15-30", 15, 30), ("30-60", 30, 60), ("60-90", 60, 90), ("> 90", 90, 180.01))  # [lo, hi)
+LARGE_TURN = {"ratio_min": 0.6, "small_worsen_max": 1.5, "drop_ratio_max": 0.45, "sim_none_below": 20.0,
+              "sim_carries_from": 60.0}  # ledger R1-pilot, CHANGED 2026-12-12 18:12 ET
+HOT3D_DEV_MOTION = {"tracks": 83, "path_over_max_median": 3.37, "over90_share": 13.0}  # --stored_stock; tested
 
 
 # ----------------------------------------------------------------------------- model
@@ -153,8 +168,8 @@ def rescaled(rows, c):
 # ----------------------------------------------------------------------------- metrics
 def collect(items):
     """items: (pred.json, scan_dir, V (S,3,3), group) -> per-frame rows (frames 1..49): err from track/score.py, turn,
-    needed / given roll and swing, the two rotations in the re-aimed camera; obj = HOT3D object (track name after
-    "_obj"), else the group."""
+    needed / given roll and swing, the two rotations in the re-aimed camera, pturn = predicted turn from frame 0 (angle
+    of R_rel_cam[k] R_rel_cam[0]^T); obj = HOT3D object (track name after "_obj"), else the group."""
     rows = []
     for pred, scan, V, g in items:
         ln = S.score_pred(pred, scan)
@@ -166,7 +181,7 @@ def collect(items):
         for k in range(1, len(F)):
             Rt = np.array(F[k]["T_cam_obj"])[:3, :3] @ R0.T
             rows.append(frame_row(V[k] @ Rt @ V[0].T, V[k] @ (Rn[k] @ Rn[0].T) @ V[0].T, ang(Rt), ln[k]["err_deg"],
-                                  track=t, frame=k, group=g, obj=obj))
+                                  track=t, frame=k, group=g, obj=obj, pturn=ang(Rn[k] @ Rn[0].T)))
     return rows
 
 
@@ -218,7 +233,7 @@ def summarise(items, per_frame_path):
     e, turn, need, give = (np.array([r[k] for r in rows], float) for k in ("err", "turn", "need", "give"))
     med, over, ratio, rr = stats(e, turn, need, give)
     return {"tracks": len(items), "frames": len(rows), "median": float(med), "over30": float(over),
-            "ratio": float(ratio), "roll_ratio": float(rr), "roll": roll_summary(rows),
+            "ratio": float(ratio), "roll_ratio": float(rr), "roll": roll_summary(rows), "bins": bin_stats(rows),
             "per_frame": os.path.basename(per_frame_path)}
 
 
@@ -265,17 +280,144 @@ def paired(stock_rows, model_rows, n_boot=2000, seed=0):
                          md(R[0], m) - md(R[1], m), (np.mean(SS[0][ii][m]) - np.mean(SS[1][ii][m])) if m.any() else np.nan,
                          md(np.abs(Bg), lo) - md(np.abs(A["give"]), lo),
                          np.median(B[ii]) - np.median(A15[ii]) if A15 is not None else np.nan])
-    point = d(np.arange(len(keys)))
+    point, lo, hi, ng = boot_groups(grp, d, n_boot, seed)
+    names = PAIRED if A15 is not None else PAIRED[:-1]
+    return {n: {"point": float(point[i]), "lo": float(lo[i]), "hi": float(hi[i])} for i, n in enumerate(names)} | \
+        {"frames": len(keys), "groups": ng, "n_boot": n_boot, "seed": seed}
+
+
+def boot_groups(grp, d, n_boot=2000, seed=0):
+    """d(all frames) and its 95% interval from resampling the groups with replacement (recordings for HOT3D, objects for
+    the validation clips): the one resampler of stop rule (i), the roll rule and the large-turn bins."""
+    point = d(np.arange(len(grp)))
     gs = sorted(set(grp))
     idx = {g: np.where(grp == g)[0] for g in gs}
     rng = np.random.default_rng(seed)
     boot = np.array([d(np.concatenate([idx[g] for g in rng.choice(gs, len(gs))])) for _ in range(n_boot)])
-    names = PAIRED if A15 is not None else PAIRED[:-1]
     with warnings.catch_warnings():  # an entry with no frames (e.g. no low-roll frames) is NaN, not an error
         warnings.simplefilter("ignore", RuntimeWarning)
-        lo, hi = np.nanpercentile(boot[:, :len(names)], 2.5, 0), np.nanpercentile(boot[:, :len(names)], 97.5, 0)
+        return point, np.nanpercentile(boot, 2.5, 0), np.nanpercentile(boot, 97.5, 0), len(gs)
+
+
+# ----------------------------------------------------------------------------- large turns (ledger 2026-12-12 18:12 ET)
+def bin_stats(rows):
+    """Per true-turn bin (TURN_BINS, deg from frame 0): frames, median error, share over 30 deg (%), mean error, median
+    true and predicted turn, median predicted / true turn (NaN when the rows carry no 'pturn')."""
+    t, e = (np.array([r[k] for r in rows], float) for k in ("turn", "err"))
+    p = np.array([r.get("pturn", np.nan) for r in rows], float)
+    out = []
+    for name, lo, hi in TURN_BINS:
+        m = (t >= lo) & (t < hi)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            out.append({"bin": name, "frames": int(m.sum()), "median": _med(e[m]),
+                        "over30": float(100 * np.mean(e[m] > 30)) if m.any() else np.nan,
+                        "mean": float(np.mean(e[m])) if m.any() else np.nan, "true_turn": _med(t[m]),
+                        "pred_turn": _med(p[m]), "ratio": _med(p[m] / t[m])})
+    return out
+
+
+def paired_bins(stock_rows, model_rows, n_boot=2000, seed=0):
+    """Model minus stock median error per turn bin on the same frames (bins set by the truth), plus the change of the
+    > 90 bin's predicted / true turn; 95% intervals from boot_groups (same groups, seed and draws as paired())."""
+    ms = {(r["track"], r["frame"]): r for r in model_rows}
+    st = {(r["track"], r["frame"]): r for r in stock_rows}
+    keys = [(r["track"], r["frame"]) for r in stock_rows if (r["track"], r["frame"]) in ms]
+    t, A, B = (np.array([src[x][k] for x in keys], float) for src, k in ((st, "turn"), (st, "err"), (ms, "err")))
+    Pa, Pb = (np.array([src[x].get("pturn", np.nan) for x in keys], float) for src in (st, ms))
+    bins = [(t >= lo) & (t < hi) for _, lo, hi in TURN_BINS]
+
+    def d(ii):
+        out = [np.median(B[ii][m[ii]]) - np.median(A[ii][m[ii]]) if m[ii].any() else np.nan for m in bins]
+        big = bins[-1][ii]
+        out.append(np.median(Pb[ii][big] / t[ii][big]) - np.median(Pa[ii][big] / t[ii][big]) if big.any() else np.nan)
+        return np.array(out)
+    point, lo, hi, ng = boot_groups(np.array([st[x]["group"] for x in keys]), d, n_boot, seed)
+    names = [b[0] for b in TURN_BINS] + ["> 90 ratio"]
     return {n: {"point": float(point[i]), "lo": float(lo[i]), "hi": float(hi[i])} for i, n in enumerate(names)} | \
-        {"frames": len(keys), "groups": len(gs), "n_boot": n_boot, "seed": seed}
+        {"frames": len(keys), "groups": ng, "n_boot": n_boot, "seed": seed}
+
+
+def large_turn_claim(model_bins, pb):
+    """The pre-registered large-turn sub-claim and its drop signal (secondary: never part of the go/no-go)."""
+    L, big, r = LARGE_TURN, pb["> 90"], model_bins[-1]["ratio"]
+    c = {"falls": bool(big["hi"] < 0), "ratio_ok": bool(r >= L["ratio_min"]),
+         "small_ok": bool(all(pb[b]["point"] <= L["small_worsen_max"] for b in ("0-15", "15-30")))}
+    return dict(c, passed=all(c.values()), no_large_turn_reading=bool(big["point"] < 0 and r <= L["drop_ratio_max"]))
+
+
+def large_turn_lines(sb, mb, pb):
+    """Per-bin table (stock / model, paired change) and the sub-claim's pass/fail and drop lines, for stop_rules.md."""
+    iv = lambda x: f"{x['point']:+.2f} [{x['lo']:+.2f}, {x['hi']:+.2f}]"  # noqa: E731
+    c = large_turn_claim(mb, pb)
+    out = [f"Large-turn sub-claim (ledger R1-pilot 2026-12-12 18:12 ET; secondary and pre-registered, NOT a stop rule: it "
+           f"does not change the go/no-go above). HOT3D dev 336 px, bins on the true turn from frame 0; change = model "
+           f"minus stock median, paired over {pb['groups']} recordings ({pb['n_boot']} resamples, seed {pb['seed']}).", "",
+           "| true turn (deg) | frames | median error stock / model | change [95%] | share > 30 deg stock / model | "
+           "mean error stock / model | predicted / true turn stock / model |", "|---|---|---|---|---|---|---|"]
+    for s, m in zip(sb, mb):
+        out.append(f"| {s['bin']} | {s['frames']} | {s['median']:.1f} / {m['median']:.1f} | {iv(pb[s['bin']])} | "
+                   f"{s['over30']:.1f}% / {m['over30']:.1f}% | {s['mean']:.1f} / {m['mean']:.1f} | "
+                   f"{s['ratio']:.2f} / {m['ratio']:.2f} |")
+    L = LARGE_TURN
+    out += ["", f"Large-turn sub-claim: {'PASS' if c['passed'] else 'FAIL'}. (1) > 90 median change {iv(pb['> 90'])}, "
+            f"interval below 0: {'yes' if c['falls'] else 'no'}; (2) > 90 predicted / true turn {mb[-1]['ratio']:.2f} "
+            f"(stock {sb[-1]['ratio']:.2f}; change {iv(pb['> 90 ratio'])}) >= {L['ratio_min']}: "
+            f"{'yes' if c['ratio_ok'] else 'no'}; (3) 0-15 / 15-30 median change {pb['0-15']['point']:+.2f} / "
+            f"{pb['15-30']['point']:+.2f}, each <= {L['small_worsen_max']} deg: {'yes' if c['small_ok'] else 'no'}.",
+            f"Drop signal: no large-turn reading (> 90 median falls while its ratio stays {mb[-1]['ratio']:.2f} <= "
+            f"{L['drop_ratio_max']}); report as no large-turn gain." if c["no_large_turn_reading"] else
+            f"Drop signal (> 90 median falls while its ratio stays <= {L['drop_ratio_max']}): not raised."]
+    return out, c
+
+
+def motion_stats(Rs):
+    """Rs: per clip, the object's rotation in the camera per frame (n,3,3). Median over clips of path / max turn (path =
+    sum of frame-to-frame turns, max turn = largest turn from frame 0) and the share of frames 1.. turned > 90 deg from
+    frame 0 (pooled, %)."""
+    pm, mx, big, n = [], [], 0, 0
+    for R in Rs:
+        t = np.array([ang(R[k] @ R[0].T) for k in range(len(R))])
+        path = sum(ang(R[k] @ R[k - 1].T) for k in range(1, len(R)))
+        pm.append(path / max(t.max(), 1e-6))
+        mx.append(t.max())
+        big, n = big + int(np.sum(t[1:] > 90)), n + len(t) - 1
+    return {"clips": len(pm), "path_over_max_median": _med(pm), "max_turn_median": _med(mx),
+            "over90_share": float(100 * big / n) if n else float("nan")}
+
+
+def clip_motion(data_root, splits=("train", "val")):
+    """motion_stats of the pilot clips (clip.json T_cam_obj) per split and over all of them; any clip count."""
+    import data as D
+    R = {s: [np.array([np.array(f["T_cam_obj"])[:3, :3] for f in json.load(open(os.path.join(d, "clip.json")))["frames"]])
+             for d in D.list_clips(data_root, s)] for s in splits}
+    return {s: motion_stats(R[s]) for s in splits} | {"all": motion_stats([x for s in splits for x in R[s]])}
+
+
+def sim_precondition(val_bins, data_root):
+    """Stock's per-bin table on the val renders, the clips' path / max turn and > 90 deg share, and the reading rule
+    (stock's > 90 median < 20 deg: sim carries no large-turn failure; >= 60 deg: sim carries it)."""
+    mo, L, big = clip_motion(data_root), LARGE_TURN, val_bins[-1]
+    h = HOT3D_DEV_MOTION
+    if not big["frames"]:
+        reading = "no > 90 deg frames in the val renders: no reading"
+    elif big["median"] < L["sim_none_below"]:
+        reading = "sim carries no large-turn failure (any HOT3D gain on > 90 deg would be appearance transfer)"
+    elif big["median"] >= L["sim_carries_from"]:
+        reading = "sim carries it"
+    else:
+        reading = f"between {L['sim_none_below']:.0f} and {L['sim_carries_from']:.0f} deg: no pre-registered reading"
+    lines = [f"Sim precondition (ledger R1-pilot 2026-12-12 18:12 ET): stock VGGT on the pilot val renders, bins on the "
+             f"true turn from frame 0, no pairing.", "",
+             "| true turn (deg) | frames | median error | share > 30 deg | mean error | predicted / true turn |",
+             "|---|---|---|---|---|---|"]
+    lines += [f"| {b['bin']} | {b['frames']} | {b['median']:.1f} | {b['over30']:.1f}% | {b['mean']:.1f} | {b['ratio']:.2f} |"
+              for b in val_bins]
+    lines += ["", "Clip motion (path = sum of frame-to-frame turns, max turn = largest turn from frame 0): " + "; ".join(
+        f"{s} clips ({m['clips']}): median path / max turn {m['path_over_max_median']:.2f}, frames > 90 deg "
+        f"{m['over90_share']:.1f}%" for s, m in mo.items()) + f"; HOT3D dev ({h['tracks']} tracks): "
+        f"{h['path_over_max_median']:.2f}, {h['over90_share']:.1f}%.",
+        f"Reading: stock's > 90 deg median on the renders is {big['median']:.1f} deg ({big['frames']} frames): {reading}."]
+    return {"val_bins": val_bins, "motion": mo, "reading": reading}, "\n".join(lines)
 
 
 # ----------------------------------------------------------------------------- sets
@@ -394,14 +536,18 @@ def _ate(P, G):
 
 
 # ----------------------------------------------------------------------------- stop rules
-def stored_stock_check():
-    """The roll rule's stock numbers from stock VGGT's stored 336 px HOT3D-dev predictions (no model run)."""
+def stored_stock_check(data_root=os.path.join(ROOT, "sim", "out", "pilot_v1")):
+    """The roll rule's and the large-turn readout's stock numbers from stock VGGT's stored 336 px HOT3D-dev predictions
+    (no model run), plus path / max turn of the 83 dev tracks and of the local pilot clips."""
     items = stored_stock_items()
     rows = collect(items)
     out = {"tracks": len(items), "recordings": len({it[3] for it in items}), "stock": roll_summary(rows)}
     for name, rr in (("x1.5", rescaled(rows, 1.5)), ("x2", rescaled(rows, 2.0)),
                      ("true twist, own swing", swapped(rows, lambda r: r["need"]))):
         out[name] = roll_stats(roll_arrays(rr))
+    out["bins"] = bin_stats(rows)
+    rot = lambda scan: np.array([np.array(f["T_cam_obj"])[:3, :3] for f in C.load_gt(scan)["frames"]])  # noqa: E731
+    out["motion"] = {"hot3d_dev": motion_stats([rot(it[1]) for it in items]), "pilot_local": clip_motion(data_root)["all"]}
     return out, rows
 
 
@@ -485,6 +631,17 @@ def stop_rules(stock_dir, run_dir):
             notes.append(f"\nBaseline, stock + 2D twist (train/roll2d.py, swing kept): roll error {z['roll_err']:.2f}, "
                          f"median error {z['median_err']:.2f}; dropped if roll error > 15 deg: "
                          f"{'DROPPED' if z['roll_err'] > 15 else 'kept'}.")
+        # large-turn sub-claim: secondary, reported below the table; it never enters `rows` (the go/no-go)
+        sb, mb, pb = bin_stats(SR), bin_stats(MR), paired_bins(SR, MR)
+        lt, claim = large_turn_lines(sb, mb, pb)
+        if "pturn" not in SR[0] or "pturn" not in MR[0]:
+            lt.append("Per-frame rows without the predicted turn: ratios are NaN; re-run evaluate.py --what hot3d.")
+        notes += [""] + lt
+        json.dump({"stock": sb, "model": mb, "paired": pb, "claim": claim},
+                  open(os.path.join(run_dir, "eval", "hot3d_bins.json"), "w"), indent=1)
+    sp = os.path.join(stock_dir, "sim_precondition.md")
+    if os.path.exists(sp):
+        notes += ["", open(sp).read().rstrip()]
     lines = ["| rule | stock | model | result | threshold |", "|---|---|---|---|---|"]
     lines += [f"| {r[0]} | {r[1]} | {r[2]} | {r[3]} | {r[4]} |" for r in rows]
     txt = "\n".join(lines + ([""] + notes if notes else []))
@@ -505,12 +662,24 @@ def main(argv=None):
     ap.add_argument("--stock")
     ap.add_argument("--run")
     ap.add_argument("--stored_stock", action="store_true")
+    ap.add_argument("--clip_motion", action="store_true")
     a = ap.parse_args(argv)
     if a.stop_rules:
         return stop_rules(a.stock, a.run)
-    if a.stored_stock:
-        out = stored_stock_check()[0]
+    if a.clip_motion:
+        out = clip_motion(a.data_root)
         print(json.dumps(out, indent=1))
+        return out
+    if a.stored_stock:
+        out = stored_stock_check(a.data_root)[0]
+        print(json.dumps(out, indent=1))
+        print("\n| true turn (deg) | frames | median error | share > 30 deg | mean error | predicted / true turn |")
+        for b in out["bins"]:
+            print(f"| {b['bin']} | {b['frames']} | {b['median']:.1f} | {b['over30']:.1f}% | {b['mean']:.1f} | "
+                  f"{b['ratio']:.2f} |")
+        for k, m in out["motion"].items():
+            print(f"{k}: {m['clips']} clips, median path / max turn {m['path_over_max_median']:.2f}, frames > 90 deg "
+                  f"{m['over90_share']:.1f}%")
         return out
     import torch
     import model as M
@@ -523,6 +692,10 @@ def main(argv=None):
         m = apply_trained(M.load_stock(device), a.model, a.ckpt)
         if "val" in what:
             summ["val"] = eval_val(m, a.out, device, a.data_root)
+            if a.model == "stock":  # sim precondition of the large-turn readout (ledger 2026-12-12 18:12 ET)
+                summ["sim_precondition"], txt = sim_precondition(summ["val"]["bins"], a.data_root)
+                open(os.path.join(a.out, "sim_precondition.md"), "w").write(txt + "\n")
+                print(txt, flush=True)
         if "val_holes" in what:
             summ["val_holes"] = eval_val(m, a.out, device, a.data_root, holes=True)
         if "tum" in what:

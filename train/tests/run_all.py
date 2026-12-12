@@ -565,6 +565,18 @@ def test_roll_geometry():
           and "err_minus_stock_x1p5_deg" not in pb, f"roll error change {pb['roll_err_diff_deg']['point']:+.1f}")
 
 
+def write_eval(d, rr):
+    """An eval folder as evaluate.py --what hot3d leaves it (summary.json + per-frame rows), for stop_rules."""
+    import evaluate as EV
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "hot3d_per_frame.jsonl"), "w") as f:
+        f.writelines(json.dumps(r) + "\n" for r in rr)
+    a = EV.roll_arrays(rr)
+    json.dump({"hot3d": {"median": float(np.median(a["err"])), "over30": float(100 * np.mean(a["err"] > 30)),
+                         "roll_ratio": EV.roll_stats(a)["roll_ratio"], "per_frame": "hot3d_per_frame.jsonl"}},
+              open(os.path.join(d, "summary.json"), "w"))
+
+
 def test_roll_rule_stock(tmp):
     """Acceptance check (ledger 2026-12-12 17:17 ET): stock VGGT's stored 336 px HOT3D-dev predictions reproduce the
     coordinator's numbers; then the stop-rule table on two post-hoc models made from them."""
@@ -587,15 +599,6 @@ def test_roll_rule_stock(tmp):
     check("roll rule on stock VGGT's stored 336 px predictions reproduces the coordinator's numbers (15 recordings); "
           "track/score.py's error = angle of Ev Et^T", got == want and out["recordings"] == 15
           and np.abs(sc - mine).max() < 1e-6, got)
-
-    def write_eval(d, rr):
-        os.makedirs(d, exist_ok=True)
-        with open(os.path.join(d, "hot3d_per_frame.jsonl"), "w") as f:
-            f.writelines(json.dumps(r) + "\n" for r in rr)
-        a = EV.roll_arrays(rr)
-        json.dump({"hot3d": {"median": float(np.median(a["err"])), "over30": float(100 * np.mean(a["err"] > 30)),
-                             "roll_ratio": EV.roll_stats(a)["roll_ratio"], "per_frame": "hot3d_per_frame.jsonl"}},
-                  open(os.path.join(d, "summary.json"), "w"))
     stock = os.path.join(tmp, "rr", "stock")
     write_eval(stock, rows)
     res = {}
@@ -611,6 +614,105 @@ def test_roll_rule_stock(tmp):
                         "drop": "signal (a) fails while (c) rises: YES"}
           and all(v == "PASS" for k, v in res["true"].items() if k != "drop") and res["true"]["drop"] == "no",
           json.dumps(res))
+
+
+def test_large_turn_stock():
+    """Acceptance check (ledger 2026-12-12 18:12 ET): the per-bin table and the path / max turn medians from stored
+    records reproduce the coordinator's numbers."""
+    import evaluate as EV
+    if not (os.path.isdir(os.path.join(EV.STORED, "res_gate", "336x336"))
+            and os.path.isdir(os.path.join(ROOT, "data", "hot3d_scans"))):
+        print("SKIP  large-turn bins on stored stock predictions: no stored HOT3D-dev records here")
+        return
+    out, _ = EV.stored_stock_check()
+    b, h, pl = out["bins"], out["motion"]["hot3d_dev"], out["motion"]["pilot_local"]
+    j = lambda k, f: " / ".join(format(x[k], f) for x in b)  # noqa: E731
+    got = (f"median {j('median', '.1f')}; ratio {j('ratio', '.2f')}; mean {j('mean', '.1f')}; HOT3D dev path / max turn "
+           f"{h['path_over_max_median']:.2f} on {h['clips']} tracks, > 90 deg {h['over90_share']:.1f}%")
+    want = ("median 5.7 / 13.9 / 26.8 / 57.2 / 116.1; ratio 1.15 / 1.00 / 0.91 / 0.83 / 0.37; mean 12.2 / 19.1 / 33.3 / "
+            "60.1 / 113.7; HOT3D dev path / max turn 3.37 on 83 tracks, > 90 deg 13.0%")
+    hc = EV.HOT3D_DEV_MOTION
+    local = f"{pl['path_over_max_median']:.2f} on {pl['clips']} local pilot clips"
+    ok_local = local == "1.69 on 39 local pilot clips" if pl["clips"] == 39 else True  # other clip counts: reported only
+    check("large-turn bins + path / max turn on stored stock (336 px HOT3D dev; local pilot clips) reproduce the "
+          "coordinator's numbers", got == want and ok_local and round(h["path_over_max_median"], 2) ==
+          hc["path_over_max_median"] and round(h["over90_share"], 1) == hc["over90_share"], f"{got}; {local}")
+
+
+def turn_rows(read=None, seed=3):
+    """Synthetic HOT3D-like rows (virtual camera = identity, so pturn = angle of Ev): 30 tracks over 15 recordings, true
+    turn U(0, 150) deg about a random axis; stock's predicted turn = true x (1.15 / 1.00 / 0.91 / 0.83 / 0.37 by bin) x
+    N(1, 0.1) about a jittered axis. read: predicted / true turn on > 90 deg frames instead of 0.37 (same draws)."""
+    import evaluate as EV
+    rng = np.random.default_rng(seed)
+    rows = []
+    for t in range(30):
+        for k in range(1, 50):
+            a = rng.normal(size=3)
+            a /= np.linalg.norm(a)
+            b = a + rng.normal(0, 0.15, 3)
+            b /= np.linalg.norm(b)
+            turn, noise = float(rng.uniform(0, 150)), float(rng.normal(1, 0.1))
+            c = (read if read is not None and turn > 90 else
+                 (1.15, 1.0, 0.91, 0.83, 0.37)[int(np.searchsorted([15, 30, 60, 90], turn, side="right"))]) * noise
+            Et = Rotation.from_rotvec(np.deg2rad(turn) * a).as_matrix()
+            Ev = Rotation.from_rotvec(np.deg2rad(c * turn) * b).as_matrix()
+            rows.append(EV.frame_row(Et, Ev, turn, track=f"t{t}", frame=k, group=f"rec{t % 15}", obj=f"o{t % 5}",
+                                     pturn=EV.ang(Ev)))
+    return rows
+
+
+def test_large_turn_rule(tmp):
+    """Synthetic: reading the > 90 deg turn passes the sub-claim; shrinking errors without raising the ratio raises the
+    drop signal; worse small turns fail it; the sub-claim never enters the stop-rule rows (go/no-go)."""
+    import evaluate as EV
+    stock, read = turn_rows(), turn_rows(read=0.85)
+    models = {"read": read, "shrink": [dict(r, err=0.6 * r["err"]) if r["turn"] > 90 else r for r in stock],
+              "read_small_worse": [dict(r, err=r["err"] + 2.0) if r["turn"] < 30 else r for r in read]}
+    sd = os.path.join(tmp, "lt", "stock")
+    write_eval(sd, stock)
+    res, names = {}, set()
+    for name, rr in models.items():
+        write_eval(os.path.join(tmp, "lt", name, "eval"), rr)
+        rows = EV.stop_rules(sd, os.path.join(tmp, "lt", name))
+        names.add(tuple(r[0] for r in rows))
+        txt = open(os.path.join(tmp, "lt", name, "eval", "stop_rules.md")).read()
+        c = json.load(open(os.path.join(tmp, "lt", name, "eval", "hot3d_bins.json")))
+        res[name] = ("PASS" if "Large-turn sub-claim: PASS" in txt else "FAIL" if "Large-turn sub-claim: FAIL" in txt
+                     else "?", "drop" if "Drop signal: no large-turn reading" in txt else "-",
+                     round(c["model"][-1]["ratio"], 2), round(c["paired"]["> 90"]["point"], 1))
+    sb = EV.bin_stats(stock)
+    check("large-turn sub-claim (synthetic): > 90 deg turn read at 0.85 -> PASS; errors x0.6 at ratio 0.37 -> FAIL + "
+          "'no large-turn reading'; read but 0-30 deg +2 deg -> FAIL; stop-rule rows identical (not a stop rule)",
+          [v[:2] for v in res.values()] == [("PASS", "-"), ("FAIL", "drop"), ("FAIL", "-")] and len(names) == 1
+          and not any("sub-claim" in n.lower() for n in next(iter(names))) and abs(sb[-1]["ratio"] - 0.37) < 0.02,
+          f"(claim, drop, > 90 ratio, > 90 median change): {res}; stock > 90 ratio {sb[-1]['ratio']:.2f}")
+
+
+def test_sim_precondition(root, tmp):
+    """path / max turn on known motions; the sim precondition's reading rule; the stock eval's val table feeds it."""
+    import evaluate as EV
+    ax = np.array([0.0, 0.6, 0.8])
+    mono = [Rotation.from_rotvec(np.deg2rad(180 * k / 49 * 0.999) * ax).as_matrix() for k in range(50)]
+    up = np.linspace(0, 60, 17)
+    back = [Rotation.from_rotvec(np.deg2rad(d) * ax).as_matrix() for d in np.r_[up, up[::-1][1:], up[1:]]]  # 0-60-0-60
+    m1, m2 = EV.motion_stats([np.array(mono)]), EV.motion_stats([np.array(back)])
+    sm = EV.eval_val(M.tiny_model(img_size=336, patch=56).eval(), os.path.join(tmp, "sp"), "cpu", root)
+    reads = []
+    for med in (10.0, 40.0, 80.0):
+        vb = [dict(b) for b in sm["bins"]]
+        vb[-1].update(frames=max(vb[-1]["frames"], 1), median=med)
+        d, txt = EV.sim_precondition(vb, root)
+        reads.append(d["reading"].split(" (")[0])
+    ok = (abs(m1["path_over_max_median"] - 1) < 1e-6 and abs(m1["over90_share"] - 100 * 25 / 49) < 1e-6
+          and abs(m2["path_over_max_median"] - 3) < 1e-3 and d["motion"]["train"]["clips"] == 4
+          and d["motion"]["val"]["clips"] == 2 and d["motion"]["all"]["clips"] == 6 and len(sm["bins"]) == 5
+          and reads == ["sim carries no large-turn failure", "between 20 and 60 deg: no pre-registered reading",
+                        "sim carries it"] and "| > 90 |" in txt)
+    check("sim precondition: path / max turn 1.00 one-way, 3.00 back-and-forth; > 90 median 10 / 40 / 80 deg on renders "
+          "-> no failure / no reading / sim carries it; val table from eval_val", ok,
+          f"path / max {m1['path_over_max_median']:.2f}, {m2['path_over_max_median']:.2f}; > 90 share "
+          f"{m1['over90_share']:.1f}%; {reads}")
 
 
 def _texture(rng, n=256, sigma=3.0):
@@ -738,6 +840,9 @@ def main():
         test_eval(root, tmp)
         test_roll_geometry()
         test_roll_rule_stock(tmp)
+        test_large_turn_stock()
+        test_large_turn_rule(tmp)
+        test_sim_precondition(root, tmp)
         test_roll2d_sign()
         test_roll2d_hot3d(tmp)
     finally:
