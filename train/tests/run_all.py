@@ -539,6 +539,185 @@ def test_eval(root, tmp):
           f"better {pb['median_err_diff_deg']}, worse {pw['median_err_diff_deg']}")
 
 
+def test_roll_geometry():
+    """Swing-twist split, twist swap and rescale (evaluate.py, as lit/tick_014_diag/recal.py); paired roll entries."""
+    import evaluate as EV
+    rng = np.random.default_rng(21)
+    ok = True
+    for R in Rotation.random(1000, random_state=7).as_matrix():
+        t, Sw = EV.roll(R), EV.swing(R)
+        ok &= np.allclose(Sw @ EV.rz(t), R, atol=1e-9) and abs(EV.roll(Sw)) < 1e-6
+        u = float(rng.uniform(-170, 170))
+        R2 = EV.swap_twist(R, u)
+        ok &= abs(EV.wrap(EV.roll(R2) - u)) < 1e-6 and np.allclose(EV.swing(R2), Sw, atol=1e-9)
+    rows = [EV.frame_row(Rotation.from_rotvec([0.2, 0.1, 0]).as_matrix() @ EV.rz(n), EV.rz(g), 30.0, frame=1, track="t")
+            for n, g in ((40.0, 10.0), (-60.0, -20.0))]
+    r2 = EV.rescaled(rows, 2.0)
+    ok &= np.allclose([r["give"] for r in r2], [20.0, -40.0]) and np.allclose([r["swing_give"] for r in r2], 0, atol=1e-6)
+    check("roll geometry: E = swing * Rz(twist) on 1,000 random rotations; swap keeps the swing and sets the twist; "
+          "x c rescale multiplies the twist", ok)
+    st = [{"track": f"t{t}", "frame": k, "group": f"rec{t % 6}", "err": float(rng.gamma(2, 12)), "turn": 40.0,
+           "need": float(rng.normal(30, 5)), "give": float(rng.normal(9, 3))} for t in range(30) for k in range(1, 50)]
+    better = [dict(r, give=r["need"] * 0.8) for r in st]
+    pb = EV.paired(st, better, 300)
+    check("paired roll entries: a better reading -> roll error change and its interval below 0; x1.5 entry only when "
+          "rows carry rotations", pb["roll_err_diff_deg"]["hi"] < 0 and pb["same_sign_diff"]["lo"] >= 0
+          and "err_minus_stock_x1p5_deg" not in pb, f"roll error change {pb['roll_err_diff_deg']['point']:+.1f}")
+
+
+def test_roll_rule_stock(tmp):
+    """Acceptance check (ledger 2026-12-12 17:17 ET): stock VGGT's stored 336 px HOT3D-dev predictions reproduce the
+    coordinator's numbers; then the stop-rule table on two post-hoc models made from them."""
+    import evaluate as EV
+    rg = os.path.join(EV.STORED, "res_gate", "336x336")
+    if not (os.path.isdir(rg) and os.path.isdir(os.path.join(ROOT, "data", "hot3d_scans"))):
+        print("SKIP  roll rule on stored stock predictions: no stored HOT3D-dev records here")
+        return
+    out, rows = EV.stored_stock_check()
+    s, x15, x2, tt = out["stock"], out["x1.5"], out["x2"], out["true twist, own swing"]
+    got = (f"{out['tracks']} tracks, {s['frames']} frames, {s['roll_frames']} roll frames; roll ratio "
+           f"{s['roll_ratio']:.3f}, same sign {s['same_sign']:.3f}, roll error {s['roll_err']:.2f}; {s['low_roll_frames']} "
+           f"frames needing < 5 deg, given {s['low_roll_given']:.2f}; x1.5 median {x15['median_err']:.2f}; x2 median "
+           f"{x2['median_err']:.2f} with roll ratio {x2['roll_ratio']:.2f}; true twist with own swing {tt['median_err']:.2f}")
+    want = ("83 tracks, 4067 frames, 2461 roll frames; roll ratio 0.285, same sign 0.763, roll error 17.75; 987 frames "
+            "needing < 5 deg, given 1.82; x1.5 median 21.99; x2 median 24.53 with roll ratio 0.57; true twist with own "
+            "swing 18.88")
+    sc = np.array([r["err"] for r in rows])
+    mine = np.array([EV.ang(np.array(r["Ev"]) @ np.array(r["Et"]).T) for r in rows])
+    check("roll rule on stock VGGT's stored 336 px predictions reproduces the coordinator's numbers (15 recordings); "
+          "track/score.py's error = angle of Ev Et^T", got == want and out["recordings"] == 15
+          and np.abs(sc - mine).max() < 1e-6, got)
+
+    def write_eval(d, rr):
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "hot3d_per_frame.jsonl"), "w") as f:
+            f.writelines(json.dumps(r) + "\n" for r in rr)
+        a = EV.roll_arrays(rr)
+        json.dump({"hot3d": {"median": float(np.median(a["err"])), "over30": float(100 * np.mean(a["err"] > 30)),
+                             "roll_ratio": EV.roll_stats(a)["roll_ratio"], "per_frame": "hot3d_per_frame.jsonl"}},
+                  open(os.path.join(d, "summary.json"), "w"))
+    stock = os.path.join(tmp, "rr", "stock")
+    write_eval(stock, rows)
+    res = {}
+    for name, rr in (("x2", EV.rescaled(rows, 2.0)), ("true", EV.swapped(rows, lambda r: r["need"]))):
+        write_eval(os.path.join(tmp, "rr", name, "eval"), rr)
+        tab = EV.stop_rules(stock, os.path.join(tmp, "rr", name))
+        res[name] = {r[0][:3]: r[3] for r in tab if r[0][:3] in ("(a)", "(b)", "(c)", "(d)", "(e)")}
+        res[name]["drop"] = "signal (a) fails while (c) rises: YES" if "(c) rises, interval above 0): YES" in open(
+            os.path.join(tmp, "rr", name, "eval", "stop_rules.md")).read() else "no"
+    check("stop rule (a)-(e): stock's roll x2 (ratio 0.57, would pass toward old (iii)) fails (a), (d), (e) and raises "
+          "the drop signal; the true twist with stock's swing passes (a)-(e)",
+          res["x2"] == {"(a)": "FAIL", "(b)": "FAIL", "(c)": "PASS", "(d)": "FAIL", "(e)": "FAIL",
+                        "drop": "signal (a) fails while (c) rises: YES"}
+          and all(v == "PASS" for k, v in res["true"].items() if k != "drop") and res["true"]["drop"] == "no",
+          json.dumps(res))
+
+
+def _texture(rng, n=256, sigma=3.0):
+    from scipy.ndimage import gaussian_filter
+    t = gaussian_filter(rng.normal(size=(n, n, 3)), (sigma, sigma, 0))
+    return ((t - t.min()) / (t.max() - t.min()) * 220).astype(np.uint8)
+
+
+def test_roll2d_sign():
+    """roll2d's angle on a crop turned by the camera roll Rz(a) (the label convention) is +a; axis fallback too."""
+    import roll2d as R2
+    import evaluate as EV
+    from inputs import warp
+    rng = np.random.default_rng(5)
+    K = virtual_K(500.0, 336)
+    gy, gx = np.mgrid[0:336, 0:336]
+    m0 = ((gx + 0.5 - 168) / 110) ** 2 + ((gy + 0.5 - 168) / 70) ** 2 < 1  # textured ellipse on white
+    im0 = np.full((336, 336, 3), 255, np.uint8)
+    im0[m0] = _texture(rng, 336)[m0]
+    T = np.repeat(np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0.4], [0, 0, 0, 1.0]])[None], 2, 0)
+    worst_s, worst_a, srcs = 0.0, 0.0, set()
+    for a in (-70.0, -30.0, -12.0, 12.0, 30.0, 70.0):
+        Hinv = L.roll_homography(K, -np.deg2rad(a))  # new pixel -> original pixel, as data.augment_clip
+        imk = (np.clip(warp(im0 / 255.0, Hinv, (336, 336), order=1, cval=1.0), 0, 1) * 255).round().astype(np.uint8)
+        mk = warp(m0.astype(float), Hinv, (336, 336), order=0) > 0.5
+        ext, _, _ = L.camera_labels(T, np.repeat(np.eye(3)[None], 2, 0), np.deg2rad([0.0, a]))
+        need = EV.roll(ext[1, :, :3])  # the label's twist for this rolled crop
+        e = R2.estimate([im0, imk], [m0, mk])[1]
+        srcs.add(e["source"])
+        worst_s = max(worst_s, abs(e["angle"] - need) if e["angle"] is not None else 1e9)
+        worst_a = max(worst_a, abs(R2.axis_angle(m0, mk) - need))
+    check("roll2d sign: crop turned by camera roll Rz(a), a in +-12..70 deg -> SIFT similarity angle = +twist of the "
+          "label; mask-axis fallback too", worst_s < 0.5 and worst_a < 1.0 and srcs == {"sift"},
+          f"max |error| SIFT {worst_s:.2f} deg, axis {worst_a:.2f} deg")
+
+
+def fake_scan(d, rng, n=20, turn=60.0):
+    """A HOT3D-style scan (gt.json + rgb/ + mask/): a flat textured disc off the optical axis turning in its plane."""
+    from PIL import Image
+    K = np.array([[500.0, 0, 240], [0, 500.0, 240], [0, 0, 1]])
+    t, R = np.array([0.03, 0.02, 0.4]), 0.06
+    tex = _texture(rng)
+    from scipy.ndimage import map_coordinates
+    gy, gx = np.mgrid[0:480, 0:480]
+    ray = np.stack([(gx + 0.5 - 240) / 500, (gy + 0.5 - 240) / 500, np.ones_like(gx, float)], -1)
+    X = ray * t[2]  # disc plane z = 0.4 (the turn is about the optical axis, so the plane stays put)
+    os.makedirs(os.path.join(d, "rgb"))
+    os.makedirs(os.path.join(d, "mask"))
+    frames = []
+    for k in range(n):
+        Rk = Rotation.from_euler("z", turn * k / (n - 1), degrees=True).as_matrix()
+        p = (X - t) @ Rk  # object coordinates (Rk^T (X - t))
+        m = np.hypot(p[..., 0], p[..., 1]) < R
+        uv = (p[..., :2] / R + 1) / 2 * 255
+        im = np.full((480, 480, 3), 255, np.uint8)
+        for c in range(3):
+            im[..., c][m] = map_coordinates(tex[..., c].astype(float), [uv[..., 1][m], uv[..., 0][m]], order=1)
+        Image.fromarray(im).save(os.path.join(d, "rgb", f"{k:03d}.png"))
+        Image.fromarray((m * 2).astype(np.uint8)).save(os.path.join(d, "mask", f"{k:03d}.png"))
+        T = np.eye(4)
+        T[:3, :3], T[:3, 3] = Rk, t
+        frames.append({"index": k, "rgb": f"rgb/{k:03d}.png", "mask": f"mask/{k:03d}.png", "T_cam_obj": T.tolist(),
+                       "R_rel_cam": Rk.tolist(), "t_s": k / 30, "turn_deg": turn * k / (n - 1), "hand_coverage": 0.0})
+    json.dump({"intrinsics": {"K": K.tolist()}, "source": {"sequence_id": "rec0"}, "frames": frames,
+               "object": {"sample_points_obj": [[0.03, 0, 0], [0, 0.03, 0], [-0.03, 0, 0]]}},
+              open(os.path.join(d, "gt.json"), "w"))
+    return K, frames
+
+
+def test_roll2d_hot3d(tmp):
+    """The runtime command (roll2d.py hot3d) end to end on a fake HOT3D-style scan and a fake 'no rotation' run."""
+    import inputs as I
+    import roll2d as R2
+    import score as S
+    from PIL import Image
+    tid = "clip-000000_obj01_disc"
+    scans, ev = os.path.join(tmp, "r2d_scans"), os.path.join(tmp, "r2d_run", "eval")
+    K, F = fake_scan(os.path.join(scans, tid), np.random.default_rng(8))
+    masks = [np.asarray(Image.open(os.path.join(scans, tid, f["mask"]))) == 2 for f in F]
+    V = np.array(I.plan_reaim(K, masks, 518, 0.8, "scan")[0])
+    fd = os.path.join(ev, "hot3d_336", "336x336", tid)
+    os.makedirs(fd)
+    np.savez(os.path.join(fd, "raw_outputs_slim.npz"), V_virtual_from_orig=V)
+    json.dump({"format": C.PRED_FORMAT, "quantity": C.QUANTITY, "scan_id": tid, "scan_dir": os.path.join(scans, tid),
+               "method": "vggt", "settings": {}, "settings_hash": "-", "n_frames": len(F), "translation": {},
+               "frames": [{"index": k, "R_rel_cam": np.eye(3).tolist(), "t_rel_cam": [0, 0, 0]} for k in range(len(F))]},
+              open(os.path.join(fd, "pred.json"), "w"))
+    try:
+        R2.hot3d_crops(os.path.join(scans, tid), os.path.join(tmp, "r2d_bad"), V @ L.rz(0.01))
+        refused = False
+    except AssertionError:
+        refused = True
+    s = R2.cmd_hot3d(ev, os.path.join(tmp, "r2d_cache"), scans, [tid])
+    out = os.path.join(ev, "hot3d_roll2d", tid, "pred.json")
+    pj = json.load(open(out))
+    R2.main(["swap", "--crops", os.path.join(tmp, "r2d_cache", tid), "--pred", os.path.join(fd, "pred.json"),
+             "--V", os.path.join(fd, "raw_outputs_slim.npz"), "--out", os.path.join(tmp, "r2d_cli", "pred.json")])
+    same = json.load(open(os.path.join(tmp, "r2d_cli", "pred.json")))["frames"] == pj["frames"]
+    ok = (refused and same and "translation" not in pj and pj["method"] == "vggt+roll2d" and s["tracks"] == 1
+          and s["swap"]["roll_err"] < 1.0 and s["run"]["roll_err"] > 10 and not s["dropped"]
+          and s["sources_all_frames"]["sift"] == len(F) - 1 and len(S.score_pred(out, os.path.join(scans, tid))) == len(F))
+    check("roll2d hot3d (runtime command): crops rebuilt with the evaluation's crop code, refused if V differs; 2D twist "
+          "swapped into a no-rotation run reads the in-plane turn; swap CLI writes the same file; summary + drop flag",
+          ok, f"roll error run {s['run']['roll_err']:.1f} -> swap {s['swap']['roll_err']:.2f} deg on "
+          f"{s['swap']['roll_frames']} roll frames; sources {s['sources_all_frames']}")
+
+
 def main():
     t0 = time.time()
     tmp = tempfile.mkdtemp(prefix="pilot_tests_")
@@ -557,6 +736,10 @@ def main():
         test_head_lora()
         test_resume(root, tmp, "B_small")
         test_eval(root, tmp)
+        test_roll_geometry()
+        test_roll_rule_stock(tmp)
+        test_roll2d_sign()
+        test_roll2d_hot3d(tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     n_fail = sum(not ok for _, ok, _ in RES)

@@ -4,6 +4,7 @@
   python train/evaluate.py --model A --ckpt train/runs/arm_a/ckpt/step_001000.pt --what val,hot3d,tum --out train/runs/arm_a/eval
   python train/evaluate.py --model B --ckpt train/runs/arm_b_small/ckpt/step_001000.pt --what val,hot3d,tum --out train/runs/arm_b_small/eval   (same for arm_b_full)
   python train/evaluate.py --stop_rules --stock train/runs/stock/eval --run train/runs/arm_a   (CPU, Mac or runtime)
+  python train/evaluate.py --stored_stock     (CPU, Mac: the roll rule's numbers for stock VGGT's stored 336 px predictions)
 
 val    the 100 validation clips (sim/out/pilot_v1/val), all 50 crops, no augmentation; gt.json written beside pred.json.
 val_holes  positive control for the occlusion augmentation (tick 013): the same clips with white capsule holes at total
@@ -26,12 +27,21 @@ tum    regression on whole frames: TUM RGB-D fr3 walking sequences. Licence (dat
 Metrics per set (as track/results_hot3d/_scripts/score_res_gate.py): median error, share over 30 deg, ratio of the
 median error to the no-rotation median, roll ratio (predicted / needed in-plane rotation in the re-aimed camera on
 frames with > 15 deg turn and > 10 deg needed roll). Frames 1..49.
+Roll rule (ledger R1-pilot, CHANGED 2026-12-12 17:17 ET; lit/tick_014_roll_reading.md) replaces old rule (iii) "roll ratio
+>= 0.6". Roll = twist of the swing-twist split E = Swing * Rz(twist) about the crop's viewing axis, on
+E = V[k] R_rel V[0]^T (as lit/tick_014_diag/recal.py). Roll frames: turn > 15 deg and |needed roll| > 10 deg. On HOT3D
+dev 336 px, paired with stock over the 15 recordings (2,000 resamples, seed 0): (a) median roll error on roll frames
+<= 13.0 deg with the paired 95% interval of the change below 0; (b) same-sign rate >= 0.80; (c) roll ratio in 0.45-1.1;
+(d) median |given roll| on frames needing < 5 deg <= 3.6 deg; (e) median error below stock's post-hoc x1.5 rescale
+(swing kept, twist x 1.5). Reported beside them: object-balanced roll ratio, per-object table, in-depth over-turn
+(given vs needed swing angle on frames turning > 15 deg). Stock's numbers come from the same functions on stock's rows.
 """
 import argparse
 import glob
 import json
 import os
 import sys
+import warnings
 import zlib
 
 import numpy as np
@@ -48,6 +58,9 @@ TUM_SEQS = ["walking_xyz", "walking_static", "walking_halfsphere", "walking_rpy"
 STOCK_HOT3D_336 = {"median": 23.2, "over30": 41.0, "ratio": 0.67, "roll_ratio": 0.28}  # ledger SIZE line
 HOLES_SEED = 20261212  # val_holes: one fixed set of holes per clip (seeded by the clip id) for every model
 HOLES = {"on": True, "h_range": [0.3, 0.6], "h_clamp": [0.3, 0.6], "p_blob": 0.0}  # over data.OCC_DEFAULTS
+ROLL_RULE = {"roll_err_max": 13.0, "same_sign_min": 0.80, "ratio_band": (0.45, 1.1), "guard_max": 3.6, "rescale": 1.5,
+             "obj_min_roll_frames": 20}  # ledger R1-pilot, CHANGED 2026-12-12 17:17 ET
+STORED = os.path.join(ROOT, "track", "results_hot3d")  # stock VGGT's stored HOT3D-dev runs
 
 
 # ----------------------------------------------------------------------------- model
@@ -93,21 +106,109 @@ def write_pred(path, scan_dir, R_rel, method, extra=None):
     json.dump(doc, open(path, "w"))
 
 
+# ----------------------------------------------------------------------------- roll (swing-twist) geometry
+def rz(d):
+    a = np.radians(d)
+    c, s = np.cos(a), np.sin(a)
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])
+
+
+def wrap(d):
+    return (np.asarray(d, float) + 180) % 360 - 180
+
+
+def swing(E):
+    """E = swing(E) @ rz(roll(E)): roll() is the twist about the crop's viewing axis, the swing has none."""
+    return E @ rz(roll(E)).T
+
+
+def swap_twist(E, t):
+    """E with its twist replaced by t (deg), swing kept."""
+    return swing(E) @ rz(t)
+
+
+def frame_row(Et, Ev, turn, err=None, **kw):
+    """One frame from the true (Et) and predicted (Ev) rotation since frame 0 in the re-aimed camera,
+    E = V[k] R_rel V[0]^T. err defaults to their angle (equals track/score.py's err_deg)."""
+    return dict(kw, err=ang(Ev @ Et.T) if err is None else err, turn=turn, need=roll(Et), give=roll(Ev),
+                swing_need=ang(swing(Et)), swing_give=ang(swing(Ev)), Et=Et.tolist(), Ev=Ev.tolist())
+
+
+def swapped(rows, twist):
+    """Rows with each prediction's twist set to twist(row) (deg; None keeps it), swing kept; errors recomputed."""
+    out = []
+    for r in rows:
+        Et, Ev = np.array(r["Et"]), np.array(r["Ev"])
+        t = twist(r)
+        out.append(frame_row(Et, Ev if t is None else swap_twist(Ev, t), r["turn"],
+                             **{k: r[k] for k in ("track", "frame", "group", "obj") if k in r}))
+    return out
+
+
+def rescaled(rows, c):
+    """Post-hoc roll rescale: predicted swing kept, predicted twist x c."""
+    return swapped(rows, lambda r: c * r["give"])
+
+
 # ----------------------------------------------------------------------------- metrics
 def collect(items):
-    """items: (pred.json, scan_dir, V (S,3,3), group) -> per-frame rows as score_res_gate.py (frames 1..49)."""
+    """items: (pred.json, scan_dir, V (S,3,3), group) -> per-frame rows (frames 1..49): err from track/score.py, turn,
+    needed / given roll and swing, the two rotations in the re-aimed camera; obj = HOT3D object (track name after
+    "_obj"), else the group."""
     rows = []
     for pred, scan, V, g in items:
         ln = S.score_pred(pred, scan)
         F = C.load_gt(scan)["frames"]
         Rn = np.array([f["R_rel_cam"] for f in json.load(open(pred))["frames"]], float)
         R0 = np.array(F[0]["T_cam_obj"])[:3, :3]
+        t = os.path.basename(scan)
+        obj = t.split("_obj", 1)[1] if "_obj" in t else g
         for k in range(1, len(F)):
             Rt = np.array(F[k]["T_cam_obj"])[:3, :3] @ R0.T
-            rows.append({"track": os.path.basename(scan), "frame": k, "group": g, "err": ln[k]["err_deg"],
-                         "turn": ang(Rt), "need": roll(V[k] @ Rt @ V[0].T),
-                         "give": roll(V[k] @ (Rn[k] @ Rn[0].T) @ V[0].T)})
+            rows.append(frame_row(V[k] @ Rt @ V[0].T, V[k] @ (Rn[k] @ Rn[0].T) @ V[0].T, ang(Rt), ln[k]["err_deg"],
+                                  track=t, frame=k, group=g, obj=obj))
     return rows
+
+
+def _med(x):
+    return float(np.median(x)) if len(x) else float("nan")
+
+
+def roll_arrays(rows):
+    a = {k: np.array([r[k] for r in rows], float) for k in ("err", "turn", "need", "give", "swing_need", "swing_give")}
+    a["roll_err"] = np.abs(wrap(a["give"] - a["need"]))
+    a["roll"] = (a["turn"] > 15) & (np.abs(a["need"]) > 10)  # roll frames
+    a["low"] = np.abs(a["need"]) < 5  # guard frames
+    return a
+
+
+def roll_stats(a, ii=None):
+    """The roll rule's quantities (a: roll_arrays) on frames ii (default all)."""
+    if ii is not None:
+        a = {k: v[ii] for k, v in a.items()}
+    m, lo, t15 = a["roll"], a["low"], a["turn"] > 15
+    return {"frames": int(len(a["err"])), "roll_frames": int(m.sum()), "low_roll_frames": int(lo.sum()),
+            "median_err": _med(a["err"]), "over30": float(100 * np.mean(a["err"] > 30)) if len(a["err"]) else np.nan,
+            "roll_err": _med(a["roll_err"][m]),
+            "same_sign": float(np.mean(np.sign(a["need"][m]) == np.sign(a["give"][m]))) if m.any() else np.nan,
+            "roll_ratio": _med(a["give"][m] / a["need"][m]), "low_roll_given": _med(np.abs(a["give"][lo])),
+            "swing_need": _med(a["swing_need"][t15]), "swing_give": _med(a["swing_give"][t15]),
+            "over_turn": _med(a["swing_give"][t15] - a["swing_need"][t15])}
+
+
+def per_object(rows):
+    """Per-object roll_stats and the object-balanced roll ratio (median over objects with >= 20 roll frames)."""
+    a = roll_arrays(rows)
+    ob = np.array([r["obj"] for r in rows])
+    tab = {o: roll_stats(a, np.where(ob == o)[0]) for o in sorted(set(ob))}
+    ok = [v["roll_ratio"] for v in tab.values() if v["roll_frames"] >= ROLL_RULE["obj_min_roll_frames"]]
+    return tab, _med(ok), len(ok)
+
+
+def roll_summary(rows):
+    tab, bal, n = per_object(rows)
+    return dict(roll_stats(roll_arrays(rows)), object_balanced_roll_ratio=bal, objects_balanced=n,
+                rescale_x1p5_median_err=roll_stats(roll_arrays(rescaled(rows, ROLL_RULE["rescale"])))["median_err"])
 
 
 def summarise(items, per_frame_path):
@@ -117,34 +218,64 @@ def summarise(items, per_frame_path):
     e, turn, need, give = (np.array([r[k] for r in rows], float) for k in ("err", "turn", "need", "give"))
     med, over, ratio, rr = stats(e, turn, need, give)
     return {"tracks": len(items), "frames": len(rows), "median": float(med), "over30": float(over),
-            "ratio": float(ratio), "roll_ratio": float(rr), "per_frame": os.path.basename(per_frame_path)}
+            "ratio": float(ratio), "roll_ratio": float(rr), "roll": roll_summary(rows),
+            "per_frame": os.path.basename(per_frame_path)}
+
+
+def stored_stock_items(size="336x336"):
+    """Stock VGGT's stored HOT3D-dev predictions (res_gate/<size>) with the stored virtual cameras V of the crop run."""
+    items = []
+    for t in sorted(os.listdir(os.path.join(STORED, "res_gate", size))):
+        p = os.path.join(STORED, "res_gate", size, t, "pred.json")
+        if os.path.exists(p):
+            scan = os.path.join(ROOT, "data", "hot3d_scans", t)
+            V = np.load(os.path.join(STORED, "object_crop", t, "vggt_object_crop_white", "raw_outputs_slim.npz"))
+            items.append((p, scan, V["V_virtual_from_orig"], C.load_gt(scan)["source"].get("sequence_id")))
+    return items
+
+
+PAIRED = ("median_err_diff_deg", "over30_diff_points", "roll_ratio_diff", "roll_err_diff_deg", "same_sign_diff",
+          "low_roll_given_diff_deg", "err_minus_stock_x1p5_deg")
 
 
 def paired(stock_rows, model_rows, n_boot=2000, seed=0):
-    """Fine-tuned minus stock on the same frames: median error, share over 30 deg (points), roll ratio; 95% intervals
-    from resampling groups (recordings for HOT3D, objects for the validation clips) with replacement."""
+    """Fine-tuned minus stock on the same frames: median error, share over 30 deg (points), roll ratio, roll error on
+    roll frames, same-sign rate, median |given roll| on low-roll frames, and median error minus stock's x1.5 rescale
+    (when the rows carry the rotations); 95% intervals from resampling groups (recordings for HOT3D, objects for the
+    validation clips) with replacement. Roll and low-roll frames are set by the truth (same for both)."""
     ms = {(r["track"], r["frame"]): r for r in model_rows}
     keys = [(r["track"], r["frame"]) for r in stock_rows if (r["track"], r["frame"]) in ms]
     st = {(r["track"], r["frame"]): r for r in stock_rows}
     A = {k: np.array([st[x][k] for x in keys], float) for k in ("err", "turn", "need", "give")}
     B = np.array([ms[x]["err"] for x in keys], float)
     Bg = np.array([ms[x]["give"] for x in keys], float)
+    A15 = np.array([r["err"] for r in rescaled([st[x] for x in keys], ROLL_RULE["rescale"])], float) \
+        if keys and "Ev" in st[keys[0]] else None
     grp = np.array([st[x]["group"] for x in keys])
+    R = np.abs(wrap(Bg - A["need"])), np.abs(wrap(A["give"] - A["need"]))
+    SS = np.sign(Bg) == np.sign(A["need"]), np.sign(A["give"]) == np.sign(A["need"])
 
     def d(ii):
         m = (A["turn"][ii] > 15) & (np.abs(A["need"][ii]) > 10)
+        lo = np.abs(A["need"][ii]) < 5
         rr = lambda g: np.median(g[ii][m] / A["need"][ii][m]) if m.any() else np.nan  # noqa: E731
+        md = lambda x, w: np.median(x[ii][w]) if w.any() else np.nan  # noqa: E731
         return np.array([np.median(B[ii]) - np.median(A["err"][ii]),
-                         100 * (np.mean(B[ii] > 30) - np.mean(A["err"][ii] > 30)), rr(Bg) - rr(A["give"])])
+                         100 * (np.mean(B[ii] > 30) - np.mean(A["err"][ii] > 30)), rr(Bg) - rr(A["give"]),
+                         md(R[0], m) - md(R[1], m), (np.mean(SS[0][ii][m]) - np.mean(SS[1][ii][m])) if m.any() else np.nan,
+                         md(np.abs(Bg), lo) - md(np.abs(A["give"]), lo),
+                         np.median(B[ii]) - np.median(A15[ii]) if A15 is not None else np.nan])
     point = d(np.arange(len(keys)))
     gs = sorted(set(grp))
     idx = {g: np.where(grp == g)[0] for g in gs}
     rng = np.random.default_rng(seed)
     boot = np.array([d(np.concatenate([idx[g] for g in rng.choice(gs, len(gs))])) for _ in range(n_boot)])
-    lo, hi = np.nanpercentile(boot, 2.5, 0), np.nanpercentile(boot, 97.5, 0)
-    names = ("median_err_diff_deg", "over30_diff_points", "roll_ratio_diff")
+    names = PAIRED if A15 is not None else PAIRED[:-1]
+    with warnings.catch_warnings():  # an entry with no frames (e.g. no low-roll frames) is NaN, not an error
+        warnings.simplefilter("ignore", RuntimeWarning)
+        lo, hi = np.nanpercentile(boot[:, :len(names)], 2.5, 0), np.nanpercentile(boot[:, :len(names)], 97.5, 0)
     return {n: {"point": float(point[i]), "lo": float(lo[i]), "hi": float(hi[i])} for i, n in enumerate(names)} | \
-        {"frames": len(keys), "groups": len(gs)}
+        {"frames": len(keys), "groups": len(gs), "n_boot": n_boot, "seed": seed}
 
 
 # ----------------------------------------------------------------------------- sets
@@ -263,6 +394,17 @@ def _ate(P, G):
 
 
 # ----------------------------------------------------------------------------- stop rules
+def stored_stock_check():
+    """The roll rule's stock numbers from stock VGGT's stored 336 px HOT3D-dev predictions (no model run)."""
+    items = stored_stock_items()
+    rows = collect(items)
+    out = {"tracks": len(items), "recordings": len({it[3] for it in items}), "stock": roll_summary(rows)}
+    for name, rr in (("x1.5", rescaled(rows, 1.5)), ("x2", rescaled(rows, 2.0)),
+                     ("true twist, own swing", swapped(rows, lambda r: r["need"]))):
+        out[name] = roll_stats(roll_arrays(rr))
+    return out, rows
+
+
 def stop_rules(stock_dir, run_dir):
     st = json.load(open(os.path.join(stock_dir, "summary.json")))
     md = json.load(open(os.path.join(run_dir, "eval", "summary.json")))
@@ -294,14 +436,58 @@ def stop_rules(stock_dir, run_dir):
         row("(ii) TUM dynamic rot median / ATE", f"{a['rot_median_deg']:.2f} / {a['ate_m']:.4f}",
             f"{b['rot_median_deg']:.2f} / {b['ate_m']:.4f}",
             b["rot_median_deg"] <= 1.1 * a["rot_median_deg"] and b["ate_m"] <= 1.1 * a["ate_m"], "neither rises > 10%")
-    if "hot3d" in st and "hot3d" in md:
-        r = P["roll_ratio_diff"]
-        row("(iii) HOT3D dev roll ratio", f"{st['hot3d']['roll_ratio']:.2f}",
-            f"{md['hot3d']['roll_ratio']:.2f}; change {r['point']:+.2f} [{r['lo']:+.2f}, {r['hi']:+.2f}]",
-            md["hot3d"]["roll_ratio"] >= 0.6, ">= 0.6 (ledger stock at 336: 0.28)")
+    notes = []
+    if "hot3d" in st and "hot3d" in md:  # (a)-(e) replace old (iii) "roll ratio >= 0.6" (ledger 2026-12-12 17:17 ET)
+        SR, MR = pf(stock_dir, st["hot3d"]["per_frame"]), pf(os.path.join(run_dir, "eval"), md["hot3d"]["per_frame"])
+        assert "Ev" in SR[0] and "Ev" in MR[0], "per-frame rows without rotations: re-run evaluate.py --what hot3d"
+        s, m = roll_stats(roll_arrays(SR)), roll_stats(roll_arrays(MR))
+        s15 = roll_stats(roll_arrays(rescaled(SR, ROLL_RULE["rescale"])))
+        R = ROLL_RULE
+        iv = lambda x, nd=2: f"{x['point']:+.{nd}f} [{x['lo']:+.{nd}f}, {x['hi']:+.{nd}f}]"  # noqa: E731
+        ok_a = m["roll_err"] <= R["roll_err_max"] and P["roll_err_diff_deg"]["hi"] < 0
+        row(f"(a) HOT3D dev 336: median roll error on roll frames ({s['roll_frames']} frames: turn > 15, needed roll > 10 deg)",
+            f"{s['roll_err']:.2f}", f"{m['roll_err']:.2f}; change {iv(P['roll_err_diff_deg'])}", ok_a,
+            f"<= {R['roll_err_max']} deg and paired 95% interval below 0 ({P['groups']} recordings, {P['n_boot']} "
+            f"resamples, seed {P['seed']})")
+        row("(b) same-sign rate on roll frames", f"{s['same_sign']:.3f}",
+            f"{m['same_sign']:.3f}; change {iv(P['same_sign_diff'], 3)}", m["same_sign"] >= R["same_sign_min"],
+            f">= {R['same_sign_min']:.2f}")
+        row("(c) roll ratio (median given / needed on roll frames)", f"{s['roll_ratio']:.3f}",
+            f"{m['roll_ratio']:.3f}; change {iv(P['roll_ratio_diff'], 3)}",
+            R["ratio_band"][0] <= m["roll_ratio"] <= R["ratio_band"][1],
+            f"reported; pass band {R['ratio_band'][0]}-{R['ratio_band'][1]} (above = over-reading)")
+        row(f"(d) guard: median given roll on the {s['low_roll_frames']} frames needing < 5 deg", f"{s['low_roll_given']:.2f}",
+            f"{m['low_roll_given']:.2f}; change {iv(P['low_roll_given_diff_deg'])}", m["low_roll_given"] <= R["guard_max"],
+            f"<= {R['guard_max']} deg")
+        row("(e) median error vs stock's post-hoc roll rescale (swing kept, twist x1.5)",
+            f"{s['median_err']:.2f} (x1.5: {s15['median_err']:.2f})",
+            f"{m['median_err']:.2f}; minus stock x1.5 {iv(P['err_minus_stock_x1p5_deg'])}",
+            m["median_err"] < s15["median_err"], "below stock x1.5, not only below stock")
+        rr = P["roll_ratio_diff"]
+        notes.append(f"Drop signal for roll as a training target ((a) fails while (c) rises, interval above 0): "
+                     f"{'YES' if not ok_a and rr['lo'] > 0 else 'no'}.")
+        (ts, bs, ns), (tm, bm, nm) = per_object(SR), per_object(MR)
+        notes.append(f"Object-balanced roll ratio (median over objects with >= {R['obj_min_roll_frames']} roll frames): "
+                     f"stock {bs:.2f} ({ns} objects), model {bm:.2f} ({nm} objects).")
+        notes.append(f"In-depth over-turn, frames turning > 15 deg: median swing needed {s['swing_need']:.1f}, given "
+                     f"stock {s['swing_give']:.1f} / model {m['swing_give']:.1f}; median (given - needed) stock "
+                     f"{s['over_turn']:+.1f} / model {m['over_turn']:+.1f} deg.")
+        notes += ["", "| object | frames | roll frames | median error stock / model | roll error stock / model | "
+                  "roll ratio stock / model | same sign stock / model |", "|---|---|---|---|---|---|---|"]
+        for o in ts:
+            a, b = ts[o], tm.get(o, {k: float("nan") for k in ts[o]})
+            notes.append(f"| {o} | {a['frames']} | {a['roll_frames']} | {a['median_err']:.1f} / {b['median_err']:.1f} | "
+                         f"{a['roll_err']:.1f} / {b['roll_err']:.1f} | {a['roll_ratio']:.2f} / {b['roll_ratio']:.2f} | "
+                         f"{a['same_sign']:.2f} / {b['same_sign']:.2f} |")
+        b2 = os.path.join(stock_dir, "hot3d_roll2d", "summary.json")
+        if os.path.exists(b2):
+            z = json.load(open(b2))["swap"]
+            notes.append(f"\nBaseline, stock + 2D twist (train/roll2d.py, swing kept): roll error {z['roll_err']:.2f}, "
+                         f"median error {z['median_err']:.2f}; dropped if roll error > 15 deg: "
+                         f"{'DROPPED' if z['roll_err'] > 15 else 'kept'}.")
     lines = ["| rule | stock | model | result | threshold |", "|---|---|---|---|---|"]
     lines += [f"| {r[0]} | {r[1]} | {r[2]} | {r[3]} | {r[4]} |" for r in rows]
-    txt = "\n".join(lines)
+    txt = "\n".join(lines + ([""] + notes if notes else []))
     print(txt)
     open(os.path.join(run_dir, "eval", "stop_rules.md"), "w").write(txt + "\n")
     return rows
@@ -318,9 +504,14 @@ def main(argv=None):
     ap.add_argument("--stop_rules", action="store_true")
     ap.add_argument("--stock")
     ap.add_argument("--run")
+    ap.add_argument("--stored_stock", action="store_true")
     a = ap.parse_args(argv)
     if a.stop_rules:
         return stop_rules(a.stock, a.run)
+    if a.stored_stock:
+        out = stored_stock_check()[0]
+        print(json.dumps(out, indent=1))
+        return out
     import torch
     import model as M
     device = "cuda" if torch.cuda.is_available() else "cpu"

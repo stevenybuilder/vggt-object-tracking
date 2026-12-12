@@ -41,3 +41,7 @@ Stop rules, on the Mac after pulling:
 .venv-train/bin/python train/evaluate.py --stop_rules --stock train/runs/stock/eval --run train/runs/arm_a
 ```
 Run it again with `--run train/runs/arm_b_small` and `--run train/runs/arm_b_full`.
+
+Roll rule (ledger R1-pilot, CHANGED 2026-12-12 17:17 ET): old rule (iii) "roll ratio >= 0.6" is replaced by (a)-(e) on HOT3D dev 336 px, paired with stock over the 15 recordings: (a) roll error on roll frames <= 13.0 deg with the paired interval below 0, (b) same sign >= 0.80, (c) roll ratio in 0.45-1.1, (d) median given roll on frames needing < 5 deg <= 3.6, (e) median error below stock's x1.5 roll rescale. `stop_rules.md` also lists the object-balanced roll ratio, the in-depth over-turn and a per-object table. Stock's numbers are computed from stock's own per-frame rows. `evaluate.py --stored_stock` prints them for stock's stored 336 px predictions; the test suite checks them against the coordinator's numbers.
+
+2D roll baseline (`roll2d.py`, CPU, OpenCV): SIFT + RANSAC similarity inside the masks (mask principal axis below 10 inliers), swapped into VGGT's twist with its swing kept. On the runtime, add `--roll2d` to an eval job; it then runs `python3 train/roll2d.py hot3d --run_eval train/runs/<run>/eval` after HOT3D. The baseline is dropped if its roll error on roll frames is > 15 deg. Rendered val clips: `.venv-train/bin/python train/roll2d.py sim` (writes `sim/out/pilot_v1/_checks/roll2d_val.json`). Eval jobs now include `val_holes`.

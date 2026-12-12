@@ -10,7 +10,8 @@ Jobs (each fits one session planned under 2.5 h; the driver's own deadline is se
   train_a     arm A to 1,000 updates (resumes from train/runs/arm_a/ckpt; stops cleanly at the deadline)
   cache_b     arm B token cache (resumable per clip), then 50 measured updates of arm B small and arm B full
   train_b     arm B small (head-trunk adapters) then arm B full (whole camera head), 1,000 updates each
-  eval_stock / eval_a / eval_b   val + HOT3D dev 336 + TUM dynamic (see train/evaluate.py)
+  eval_stock / eval_a / eval_b   val + val_holes + HOT3D dev 336 + TUM dynamic (see train/evaluate.py); with --roll2d,
+              then the 2D roll baseline on the run's HOT3D predictions (train/roll2d.py hot3d, CPU, needs OpenCV)
 Every new checkpoint (arm A: every 100 updates, about 14 MB) is packed with the training log into
 _xfer/pilot/<run>/step_XXXXXX.tar + .sha256 as soon as it is written, for tools/colab/pilot_pull.py on the Mac.
 Arm B small: every checkpoint (about 5 MB). Arm B full: its 2.6 GB checkpoint is packed only at the end. Cache shards
@@ -112,19 +113,24 @@ def watch_cache(cache_dir, stop, every=100):
         time.sleep(30)
 
 
-def run_step(kind, cfg_or_arm, run, extra, deadline, dry):
+def run_step(kind, cfg_or_arm, run, extra, deadline, dry, roll2d=False):
     stopf = os.path.join(XF, "STOP")
     cfgp = os.path.join(ROOT, "train", "configs", cfg_or_arm)
+    r2d = None
     if kind == "train":
         cmd = [PY, "train/train.py", "--config", cfgp, "--out", f"train/runs/{run}", "--deadline_epoch", str(deadline)]
     elif kind == "cache":
         cmd = [PY, "train/cache_tokens.py", "--config", cfgp, "--deadline_epoch", str(deadline)]
     else:
         ck = sorted(glob.glob(os.path.join(ROOT, "train", "runs", run, "ckpt", "step_*.pt")))
-        cmd = [PY, "train/evaluate.py", "--model", cfg_or_arm, "--out", f"train/runs/{run}/eval"]
+        cmd = [PY, "train/evaluate.py", "--model", cfg_or_arm, "--out", f"train/runs/{run}/eval",
+               "--what", "val,val_holes,hot3d,tum"]
         cmd += ["--ckpt", ck[-1] if ck else f"train/runs/{run}/ckpt/<latest>"] if cfg_or_arm != "stock" else []
+        r2d = [PY, "train/roll2d.py", "hot3d", "--run_eval", f"train/runs/{run}/eval"] if roll2d else None
     cmd += extra
     print(("DRY RUN: " if dry else "") + " ".join(cmd), flush=True)
+    if r2d:
+        print(("DRY RUN: " if dry else "then: ") + " ".join(r2d), flush=True)
     if dry or os.path.exists(stopf) or time.time() > deadline:
         return 0
     if kind == "train" and "--measure" not in extra:
@@ -150,6 +156,10 @@ def run_step(kind, cfg_or_arm, run, extra, deadline, dry):
         if ck:
             pack(run, os.path.basename(ck[-1])[:-3], [ck[-1], os.path.join(d, "train_log.jsonl"),
                                                     os.path.join(d, "config.json")])
+    if r2d and rc == 0 and not os.path.exists(stopf) and time.time() < deadline:
+        if subprocess.call([PY, "-c", "import cv2; cv2.SIFT_create()"]) != 0:
+            subprocess.call([PY, "-m", "pip", "install", "-q", "opencv-python-headless<4.12"])
+        rc = subprocess.call(r2d, cwd=ROOT)
     if kind == "eval":
         files = [p for p in glob.glob(os.path.join(d, "eval", "**", "*"), recursive=True) if os.path.isfile(p)]
         pack(run, "eval", files)
@@ -162,6 +172,7 @@ def main():
     ap.add_argument("--gpu", required=True, help="GPU type the session was started with, e.g. A100")
     ap.add_argument("--budget-min", type=float, default=140, help="session plan; GOAL.md rule 8 caps it at 150")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--roll2d", action="store_true", help="eval jobs: also run the 2D roll baseline (train/roll2d.py)")
     a = ap.parse_args()
     assert a.budget_min <= 150, "sessions are planned under 2.5 h (GOAL.md rule 8)"
     t0 = time.time()
@@ -176,7 +187,7 @@ def main():
         plan["device_name"] = name
         json.dump(plan, open(os.path.join(XF, f"{a.job}.plan.json"), "w"), indent=1)
     print(json.dumps(plan, indent=1), flush=True)
-    rcs = [run_step(*s, deadline=deadline, dry=a.dry_run) for s in JOBS[a.job]]
+    rcs = [run_step(*s, deadline=deadline, dry=a.dry_run, roll2d=a.roll2d) for s in JOBS[a.job]]
     if not a.dry_run:
         open(os.path.join(XF, f"{a.job}.DONE"), "w").write(json.dumps({"rc": rcs, "end": time.time()}) + "\n")
     sys.exit(max(rcs) if rcs else 0)
