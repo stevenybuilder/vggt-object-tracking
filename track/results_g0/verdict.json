@@ -1,0 +1,48 @@
+{
+ "rule": "arm E, object mode: median error / no-rotation median >= 0.6 (HOT3D 0.86) and every true-turn bin's median error within a factor of 2 of HOT3D's (coordinator's thresholds)",
+ "E_object_ratio": 0.6878446827815116,
+ "ratio_ok": true,
+ "E_object_bins": {
+  "<15 deg": {
+   "sim_median": 5.214137077732106,
+   "hot3d_median": 7.339272861973313,
+   "factor": 0.7104432790267153,
+   "ok": true
+  },
+  "15-45 deg": {
+   "sim_median": 17.955047740957657,
+   "hot3d_median": 21.765484368654406,
+   "factor": 0.8249321465510616,
+   "ok": true
+  },
+  "45-90 deg": {
+   "sim_median": 47.95765309009817,
+   "hot3d_median": 55.490264398006644,
+   "factor": 0.8642534615823696,
+   "ok": true
+  },
+  ">90 deg": {
+   "sim_median": 97.62850352599806,
+   "hot3d_median": 125.07037917265745,
+   "factor": 0.7805885308081111,
+   "ok": true
+  }
+ },
+ "PASS": true,
+ "largest_step_by_ratio": {
+  "step": "C->D",
+  "d_ratio": 0.46540352846942096,
+  "d_ratio_ci": [
+   0.29730608399465264,
+   0.6644217821497526
+  ]
+ },
+ "largest_step_by_median": {
+  "step": "C->D",
+  "d_median_deg": 15.608554096924742,
+  "d_median_ci": [
+   9.613518538427305,
+   23.588491790448902
+  ]
+ }
+}

@@ -54,6 +54,12 @@ def parse_args(argv=None):
     p.add_argument("--gyro_bias_dps", type=float, default=0.5, help="std of per-axis constant bias (deg/s)")
     p.add_argument("--gyro_noise_dps", type=float, default=0.1, help="std of white noise per sample (deg/s)")
     p.add_argument("--hand_look", default="skin", choices=["skin", "robot"])
+    # motion replayed from a file (e.g. a real HOT3D track), see Scan.plan_path; replaces --views/--turn motion
+    p.add_argument("--path", default=None, help="JSON per-frame motion: object rotation and centre shift and "
+                                                "camera pose, all relative to camera 0 (moving camera allowed)")
+    p.add_argument("--fps", type=float, default=30.0, help="frame rate with --path")
+    p.add_argument("--marker_r", type=float, default=0.004, help="check-marker radius (m)")
+    p.add_argument("--backdrop", default=None, help="cube-cross skybox PNG (3x4) shown instead of the room")
     a = p.parse_args(argv)
     a.width, a.height = (int(x) for x in a.size.lower().split("x"))
     assert 0 <= a.wrist_share <= 1 and 0 <= a.curl <= 1 and a.views >= 2
@@ -72,6 +78,10 @@ class Scan:
         self.obj_path = os.path.join(S.GSO_DIR, gso, "model.obj")
         if not os.path.exists(self.obj_path):
             sys.exit(f"missing {self.obj_path}: run sim/fetch_assets.py")
+        self.path = None
+        if cfg.path:
+            self.path = json.load(open(cfg.path))
+            cfg.views = len(self.path["frames"])
         self.R_mesh = S.mesh_rot(cfg.object)  # OBJ file axes -> object axes (identity for most objects)
         self.verts = S.read_obj_vertices(self.obj_path) @ self.R_mesh.T
         self.rig = S.Rig(cfg, self.verts)
@@ -160,6 +170,12 @@ class Scan:
     # ---------------------------------------------------------------- motion
     def schedule(self):
         c = self.cfg
+        if self.path is not None:
+            self.lead = 0.5
+            self.t_frames = self.lead + np.arange(c.views) / c.fps
+            self.t_end = self.t_frames[-1] + self.lead
+            self.plan_path()
+            return
         self.turn = np.radians(c.turn)
         self.total = self.turn * (c.views - 1)
         self.T_view = c.turn / c.turn_rate
@@ -213,6 +229,82 @@ class Scan:
         assert err < 1e-6, f"object pose mismatch {err}"
         return q
 
+    # ---------------------------------------------------------------- replayed motion (--path)
+    def _fo(self, dev, flex):
+        """Object pose in the forearm frame for wrist angles (deviation, flexion)."""
+        m, d = self.model, self.data
+        d.qpos[self.qadr[S.WRIST_DEV]] = dev
+        d.qpos[self.qadr[S.WRIST_FLEX]] = flex
+        d.mocap_pos[self.fa_mocap] = 0.0
+        d.mocap_quat[self.fa_mocap] = [1, 0, 0, 0]
+        mujoco.mj_kinematics(m, d)
+        return d.xmat[self.obj_body].reshape(3, 3).copy(), d.xpos[self.obj_body].copy()
+
+    def plan_path(self):
+        """Per-frame world poses from the path file. Path frame k gives, relative to camera 0 (OpenCV axes):
+        R_obj_c0 (object rotation since frame 0), dp_obj_c0 (object-centre shift, m), R_c0_ck / t_c0_ck (pose of
+        camera k: p_c0 = R_c0_ck p_ck + t_c0_ck). Camera 0 sits where the rig puts it, turned about its centre so
+        the object centre is seen along u0_cam; all shifts are scaled by cam_dist / d0_m (same image motion at a
+        different distance). Then R_rel_cam[k] = R_c0_ck^T R_obj_c0[k], exactly as in the source.
+        The hand: palm and fingers stay rigid on the object; the forearm keeps the direction of its long axis
+        and follows through roll about that axis plus wrist deviation and flexion (joint limits ignored)."""
+        from scipy.optimize import least_squares
+        from scipy.spatial.transform import Rotation
+        P, rig, c = self.path, self.rig, self.cfg
+        R_s = np.stack([rig.cam_right, -rig.cam_up, rig.cam_fwd], 1)   # world-from-camera0, OpenCV
+        R_s = R_s @ S.rot_between(P.get("u0_cam", [0, 0, 1]), [0, 0, 1])
+        sc = c.cam_dist / P["d0_m"] if P.get("d0_m") else 1.0
+        self.path_scale, self.R_wc0 = sc, R_s
+        R_fo0, _ = self._fo(0.0, 0.0)
+        R_fa0 = rig.R_obj0 @ R_fo0.T
+        a = R_fa0[:, 2]                                                  # forearm long axis (world)
+        states, x = [], np.zeros(3)
+        for k, fr in enumerate(P["frames"]):
+            R_o = R_s @ np.array(fr["R_obj_c0"]) @ R_s.T @ rig.R_obj0
+            p_o = rig.center + sc * R_s @ np.array(fr.get("dp_obj_c0", [0, 0, 0]))
+            R_c = R_s @ np.array(fr.get("R_c0_ck", np.eye(3)))
+            p_c = rig.cam_pos + sc * R_s @ np.array(fr.get("t_c0_ck", [0, 0, 0]))
+
+            def res(v):
+                Rf, _ = self._fo(v[1], v[2])
+                return Rotation.from_matrix((S.rot_axis_angle(a, v[0]) @ R_fa0 @ Rf).T @ R_o).as_rotvec()
+            best = None
+            for x0 in [x, x + [0.3, 0, 0], x - [0.3, 0, 0], x + [0, 0.3, 0.3], x - [0, 0.3, 0.3]]:
+                sol = least_squares(res, x0, method="lm", xtol=1e-14, ftol=1e-14, gtol=1e-14)
+                if best is None or np.abs(sol.fun).max() < np.abs(best.fun).max():
+                    best = sol
+                if np.abs(best.fun).max() < 1e-9:
+                    break
+            if np.abs(best.fun).max() > 1e-6:
+                raise RuntimeError(f"wrist solve failed at frame {k}: residual {np.abs(best.fun).max():.2e} rad")
+            x = best.x
+            Rf, pf = self._fo(x[1], x[2])
+            R_fa = R_o @ Rf.T                                            # exact object pose
+            states.append({"dev": float(x[1]), "flex": float(x[2]), "roll": float(x[0]), "R_fa": R_fa,
+                           "p_fa": p_o - R_fa @ pf, "R_obj": R_o, "p_obj": p_o, "R_wc": R_c, "p_cam": p_c,
+                           "fa_axis_dev_deg": angle_deg(S.rot_between(a, R_fa[:, 2])) if np.dot(a, R_fa[:, 2]) > -0.99 else 180.0})
+        self.path_states = states
+
+    def pose_path(self, k):
+        m, d, st = self.model, self.data, self.path_states[k]
+        d.qpos[self.qadr[S.WRIST_DEV]] = st["dev"]
+        d.qpos[self.qadr[S.WRIST_FLEX]] = st["flex"]
+        d.mocap_pos[self.fa_mocap] = st["p_fa"]
+        d.mocap_quat[self.fa_mocap] = S.mat2quat(st["R_fa"])
+        m.cam_pos[self.cam] = st["p_cam"]
+        m.cam_quat[self.cam] = S.mat2quat(st["R_wc"] @ CV_FROM_MJ)
+        mujoco.mj_forward(m, d)
+        err = np.abs(d.xmat[self.obj_body].reshape(3, 3) - st["R_obj"]).max() + np.abs(d.xpos[self.obj_body] - st["p_obj"]).max()
+        assert err < 1e-6, f"object pose mismatch {err}"
+        return st["flex"]
+
+    def pose(self, k):
+        """Pose frame k; returns (wrist flexion rad, turn rad or None)."""
+        if self.path is not None:
+            return self.pose_path(k), None
+        theta = self.frame_theta(k)
+        return self.pose_frame(theta), theta
+
     def cam_from_world(self):
         d = self.data
         R_wc = d.cam_xmat[self.cam].reshape(3, 3) @ CV_FROM_MJ
@@ -234,7 +326,7 @@ class Scan:
         for sub in ("rgb", "mask", "mask_objfree", "markers"):
             os.makedirs(os.path.join(out, sub), exist_ok=True)
         self.schedule()
-        self.pose_frame(0.0)
+        self.pose(0)
         self.close_hand()
         W, H = cfg.width, cfg.height
         fy = (H / 2) / np.tan(np.radians(cfg.fovy) / 2)
@@ -250,16 +342,18 @@ class Scan:
 
         def seg(opt):
             r.update_scene(self.data, camera="cam", scene_option=opt)
+            r.scene.flags[mujoco.mjtRndFlag.mjRND_SKYBOX] = 0  # no-op without a backdrop
             r.enable_segmentation_rendering()
             s = r.render().copy()
             r.disable_segmentation_rendering()
+            r.scene.flags[mujoco.mjtRndFlag.mjRND_SKYBOX] = 1
             return s
 
         frames, t_rgb, t_all = [], [], []
         T_co0 = T_fa0 = None
+        self.R_w_obj, self.R_w_fa, self.T_cw_frames = [], [], []
         for k in range(cfg.views):
-            theta = self.frame_theta(k)
-            q = self.pose_frame(theta)
+            q, theta = self.pose(k)
             t0 = time.perf_counter()
             r.update_scene(self.data, camera="cam", scene_option=opt_all)
             rgb = r.render().copy()
@@ -294,10 +388,19 @@ class Scan:
             R_rel_cam = T_co[:3, :3] @ T_co0[:3, :3].T
             R_rel_obj = T_co0[:3, :3].T @ T_co[:3, :3]
             n_free, n_vis = int(free.sum()), int((lab == 2).sum())
+            self.R_w_obj.append(self.data.xmat[self.obj_body].reshape(3, 3).copy())
+            self.R_w_fa.append(self.data.xmat[self.fa_body].reshape(3, 3).copy())
+            self.T_cw_frames.append(T_cw)
+            extra = {}
+            if self.path is not None:  # moving camera allowed: per-frame camera and wrist state
+                st = self.path_states[k]
+                extra = {"cam_from_world": T_cw.tolist(), "wrist_dev_deg": float(np.degrees(st["dev"])),
+                         "forearm_roll_deg": float(np.degrees(st["roll"])),
+                         "forearm_axis_change_deg": st["fa_axis_dev_deg"]}
             frames.append({
                 "index": k, "rgb": f"rgb/{name}", "mask": f"mask/{name}", "mask_objfree": f"mask_objfree/{name}",
                 "markers": f"markers/{name}", "t_s": float(self.t_frames[k]),
-                "turn_deg": float(np.degrees(theta)),
+                "turn_deg": float(np.degrees(theta)) if theta is not None else angle_deg(R_rel_cam),
                 "T_cam_obj": T_co.tolist(),
                 "R_rel_cam": R_rel_cam.tolist(), "R_rel_obj": R_rel_obj.tolist(),
                 "rel_angle_deg": angle_deg(R_rel_cam),
@@ -308,12 +411,13 @@ class Scan:
                 "object_px_visible": n_vis, "object_px_handfree": n_free,
                 "hand_coverage": float(1 - n_vis / n_free) if n_free else None,
                 "forearm_coverage": float(n_fa / n_free) if n_free else None,
+                **extra,
             })
         r.close()
         self.write_gyro(out, T_cw)
         self.write_gt(out, frames, K, T_cw, t_rgb, t_all)
         make_contact_sheet(out, frames)
-        cov = [f["hand_coverage"] for f in frames]
+        cov = [np.nan if f["hand_coverage"] is None else f["hand_coverage"] for f in frames]
         print(f"[make_scan] {out}: {cfg.views} views x {cfg.turn} deg, object={cfg.object}, curl={cfg.curl}, "
               f"wrist_share={cfg.wrist_share}, light={cfg.light}")
         print(f"[make_scan] hand coverage per frame: {np.round(cov, 3).tolist()}  mean={np.mean(cov):.3f}")
@@ -324,14 +428,17 @@ class Scan:
     def write_gyro(self, out, T_cw):
         cfg, rig = self.cfg, self.rig
         ts = np.arange(0.0, self.t_end + 1e-9, 1.0 / cfg.gyro_rate)
-        thd = self.theta_dot(ts)
-        # constant turn direction in each mount frame (object body / forearm body)
-        self.pose_frame(0.0)
-        R_fa0 = self.data.xmat[self.fa_body].reshape(3, 3).copy()
-        u_obj = rig.R_obj0.T @ rig.axis
-        u_fa = R_fa0.T @ rig.axis
-        w_obj = thd[:, None] * u_obj[None]
-        w_fa = (1 - cfg.wrist_share) * thd[:, None] * u_fa[None]
+        if self.path is not None:
+            w_obj, w_fa = self.path_rates(ts, self.R_w_obj), self.path_rates(ts, self.R_w_fa)
+        else:
+            thd = self.theta_dot(ts)
+            # constant turn direction in each mount frame (object body / forearm body)
+            self.pose_frame(0.0)
+            R_fa0 = self.data.xmat[self.fa_body].reshape(3, 3).copy()
+            u_obj = rig.R_obj0.T @ rig.axis
+            u_fa = R_fa0.T @ rig.axis
+            w_obj = thd[:, None] * u_obj[None]
+            w_fa = (1 - cfg.wrist_share) * thd[:, None] * u_fa[None]
         rng = np.random.default_rng(cfg.seed)
         b_obj, b_fa = (np.radians(rng.normal(0, cfg.gyro_bias_dps, 3)) for _ in range(2))
         n_obj = np.radians(rng.normal(0, cfg.gyro_noise_dps, w_obj.shape))
@@ -358,14 +465,32 @@ class Scan:
             "noise_std_dps": cfg.gyro_noise_dps,
             "R_cam_objmount_at_frame0": "frames[0].T_cam_obj[:3,:3]",
             "R_cam_famount_at_frame0": "frames[0].T_cam_forearm[:3,:3]",
-            "speed_profile": "theta_dot = turn/T_view*(1-wobble*cos(2*pi*tau)) between frames (tau = phase "
+            "speed_profile": "with --path: body rate of a rotation spline (scipy RotationSpline) through the frame "
+                             "rotations, one extra frame extrapolated at each end, zero outside; relative to the "
+                             "world (head motion is NOT in it). Otherwise: "
+                             "theta_dot = turn/T_view*(1-wobble*cos(2*pi*tau)) between frames (tau = phase "
                              "within the inter-frame interval, or wobble_cycles*(t-t0)/(t_last-t0) if "
                              "wobble_cycles > 0, so frame angles are then uneven); smooth 0.3 s ramps from/to rest just before frame 0 "
                              "and just after the last frame (object turns slightly there; nothing is rendered)",
         }
 
+    def path_rates(self, ts, Rs):
+        """Body-frame angular rate (rad/s) at times ts of a rotation spline through the world rotations Rs at
+        the frame times, padded with one extrapolated frame at each end; zero outside the padded span."""
+        from scipy.spatial.transform import Rotation, RotationSpline
+        Rs, tf, dt = np.array(Rs), self.t_frames, 1.0 / self.cfg.fps
+        first, last = Rs[0] @ (Rs[0].T @ Rs[1]).T, Rs[-1] @ (Rs[-2].T @ Rs[-1])
+        tp = np.concatenate([[tf[0] - dt], tf, [tf[-1] + dt]])
+        sp = RotationSpline(tp, Rotation.from_matrix(np.concatenate([first[None], Rs, last[None]])))
+        w, h = np.zeros((len(ts), 3)), 1e-5
+        ok = (ts >= tp[0] + h) & (ts <= tp[-1] - h)
+        w[ok] = (sp(ts[ok] - h).inv() * sp(ts[ok] + h)).as_rotvec() / (2 * h)
+        return w
+
     def write_gt(self, out, frames, K, T_cw, t_rgb, t_all):
         cfg, rig = self.cfg, self.rig
+        if self.path is not None:
+            T_cw = self.T_cw_frames[0]  # the camera may move: frame 0 here, every frame in frames[k]
         R_cw = T_cw[:3, :3]
         rng = np.random.default_rng(0)
         idx = rng.choice(len(self.verts), size=min(300, len(self.verts)), replace=False)
@@ -380,7 +505,7 @@ class Scan:
             "camera": {"convention": "OpenCV: x right, y down, z forward; cam_from_world maps world->camera",
                        "cam_from_world": T_cw.tolist(), "fovy_deg": cfg.fovy, "distance_m": cfg.cam_dist,
                        "world": "MuJoCo world, z up, metres"},
-            "turn_axis_cam": (R_cw @ rig.axis).tolist(),
+            "turn_axis_cam": None if self.path is not None else (R_cw @ rig.axis).tolist(),
             "object": {"key": cfg.object, "gso_name": S.OBJECTS[cfg.object][0], "texture": S.OBJECTS[cfg.object][1],
                        "mesh": os.path.relpath(self.obj_path, S.SIM_DIR),
                        "frame": "object body: origin at OBJ bbox centre, axes = OBJ axes turned by R_obj_from_file "
@@ -388,7 +513,7 @@ class Scan:
                        "R_obj_from_file": self.R_mesh.tolist(),
                        "bbox_centre_in_file": (self.R_mesh.T @ rig.obj_center_in_file).tolist(),
                        "extent_m": rig.extent.tolist(),
-                       "marker_points_obj": rig.marker_points.tolist(), "marker_radius_m": 0.004,
+                       "marker_points_obj": rig.marker_points.tolist(), "marker_radius_m": cfg.marker_r,
                        "sample_points_obj": (self.verts[idx] - rig.obj_center_in_file).tolist()},
             "hand": {"model": "MuJoCo Menagerie shadow_hand/right_hand.xml (forearm as mocap body)",
                      "finger_curl_used": self.finger_curl, "fingers_stopped_by_contact": self.contact_limited,
@@ -405,6 +530,13 @@ class Scan:
                                     "note": "excludes frame 0 (GL warm-up)"},
             "frames": frames,
         }
+        if self.path is not None:
+            gt["camera"]["moving"] = "camera follows the path: per-frame frames[k].cam_from_world; cam_from_world above is frame 0"
+            gt["path"] = {"file": os.path.basename(cfg.path), "source": self.path.get("source"),
+                          "d0_m": self.path.get("d0_m"), "u0_cam": self.path.get("u0_cam"),
+                          "shift_scale": self.path_scale, "fps": cfg.fps,
+                          "hand": "palm and fingers rigid on the object; forearm keeps its long-axis direction, "
+                                  "follows by roll about it + wrist deviation/flexion (joint limits ignored)"}
         with open(os.path.join(out, "gt.json"), "w") as f:
             json.dump(gt, f, indent=1)
 
@@ -423,7 +555,8 @@ def make_contact_sheet(out, frames):
         im = Image.open(os.path.join(out, fr["rgb"])).convert("RGB")
         d = ImageDraw.Draw(im)
         d.rectangle([0, 0, 300, 22], fill=(0, 0, 0))
-        d.text((4, 3), f"#{fr['index']}  turn {fr['turn_deg']:.0f} deg  cov {fr['hand_coverage']:.2f}", fill=(255, 255, 255), font=font)
+        cv = fr["hand_coverage"]
+        d.text((4, 3), f"#{fr['index']}  turn {fr['turn_deg']:.0f} deg  cov {'-' if cv is None else f'{cv:.2f}'}", fill=(255, 255, 255), font=font)
         tiles.append(im)
     rgb0 = np.asarray(Image.open(os.path.join(out, frames[0]["rgb"])).convert("RGB"), float)
     lab = np.asarray(Image.open(os.path.join(out, frames[0]["mask"])))

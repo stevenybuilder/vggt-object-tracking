@@ -49,6 +49,15 @@ def rot_axis_angle(axis, ang):
     return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
 
 
+def rot_between(a, b):
+    """Smallest rotation R with R @ a = b (unit vectors, not opposite)."""
+    a = np.asarray(a, float) / np.linalg.norm(a)
+    b = np.asarray(b, float) / np.linalg.norm(b)
+    v, c = np.cross(a, b), float(np.dot(a, b))
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + K + K @ K / (1 + c)
+
+
 def mat2quat(R):
     """Rotation matrix -> MuJoCo quaternion (w, x, y, z)."""
     R = np.asarray(R, float)
@@ -249,13 +258,14 @@ def build_xml(cfg, rig, obj_key):
 
     # object body (child of the palm) with hidden check markers
     ext = rig.extent
+    mr = getattr(cfg, "marker_r", 0.004)  # 4 mm by default; larger for far / small objects so check (a) sees them
     markers = []
     for ax in range(3):
         for s in (-1, 1):
-            p = np.zeros(3); p[ax] = s * (ext[ax] / 2 + 0.006)
+            p = np.zeros(3); p[ax] = s * (ext[ax] / 2 + mr + 0.002)
             markers.append(p)
     rig.marker_points = np.array(markers)
-    mk = "\n".join(f'<geom name="marker{i}" type="sphere" size="0.004" pos="{fmt(p)}" group="4" '
+    mk = "\n".join(f'<geom name="marker{i}" type="sphere" size="{mr:.9g}" pos="{fmt(p)}" group="4" '
                    f'contype="0" conaffinity="0" rgba="1 0 1 1"/>' for i, p in enumerate(markers))
     obj_body = f"""
           <body name="object" pos="{fmt(rig.grip_pos)}" quat="{fmt(mat2quat(rig.grip_R))}">
@@ -283,18 +293,22 @@ def build_xml(cfg, rig, obj_key):
     <mesh name="m_floor" file="{os.path.join(ROOM_DIR, 'floor.obj')}"/>
     <mesh name="m_table" file="{os.path.join(ROOM_DIR, 'table.obj')}"/>
 """
+    backdrop = getattr(cfg, "backdrop", None)
+    if backdrop:  # photo panorama as a cube-map skybox (3 x 4 cross), drawn behind everything; no room geoms
+        assets += f'    <texture name="tex_sky" type="skybox" file="{backdrop}" gridsize="3 4" gridlayout=".U..LFRB.D.."/>\n'
     hand_xml = hand_xml.replace("</asset>", assets + "  </asset>", 1)
 
     cam_x, cam_y = rig.cam_right, rig.cam_up
-    room = f"""
-    <camera name="cam" pos="{fmt(rig.cam_pos)}" xyaxes="{fmt(cam_x)} {fmt(cam_y)}" fovy="{cfg.fovy}"/>
-    {"".join(world_lights)}
+    room_geoms = "" if backdrop else """
     <geom name="wall_back" type="mesh" mesh="m_wall_back" material="mat_wall" pos="0 1.3 1.3" xyaxes="1 0 0 0 0 1" contype="0" conaffinity="0"/>
     <geom name="wall_left" type="mesh" mesh="m_wall_side" material="mat_wall" pos="-1.5 0 1.3" xyaxes="0 1 0 0 0 1" contype="0" conaffinity="0"/>
     <geom name="wall_right" type="mesh" mesh="m_wall_side" material="mat_wall" pos="1.5 0 1.3" xyaxes="0 -1 0 0 0 1" contype="0" conaffinity="0"/>
     <geom name="floor" type="mesh" mesh="m_floor" material="mat_floor" pos="0 0 -0.01" contype="0" conaffinity="0"/>
     <geom name="table" type="mesh" mesh="m_table" material="mat_table" pos="0 0.25 0.54" contype="0" conaffinity="0"/>
 """
+    room = f"""
+    <camera name="cam" pos="{fmt(rig.cam_pos)}" xyaxes="{fmt(cam_x)} {fmt(cam_y)}" fovy="{cfg.fovy}"/>
+    {"".join(world_lights)}{room_geoms}"""
     hand_xml = hand_xml.replace("</worldbody>", room + "  </worldbody>", 1)
     visual = f"""
   <visual>

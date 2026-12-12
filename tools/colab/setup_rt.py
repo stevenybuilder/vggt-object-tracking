@@ -1,4 +1,4 @@
-# Runtime setup: unpack code, install MuJoCo 4.1.0, clone VGGT at the pinned commit, fetch public weights.
+# Runtime setup (one script; upload tools/colab/_bundle/code_assets_g0.tgz to /content first): unpack code, install MuJoCo 4.1.0, clone VGGT at the pinned commit, fetch public weights.
 import os, subprocess, sys, hashlib, time
 os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
 ROOT = "/content/vggt_run"
@@ -8,11 +8,11 @@ def run(c):
     print(r.stdout[-3000:], flush=True)
     if r.returncode:
         raise SystemExit(f"FAILED rc={r.returncode}: {c}")
-h = hashlib.sha256(open("/content/code_assets.tgz", "rb").read()).hexdigest()
+h = hashlib.sha256(open("/content/code_assets_g0.tgz", "rb").read()).hexdigest()
 print("bundle sha256", h, flush=True)
-assert h == "f9197bc62250215ca93059da3720f0e8ecb214481097df86f742891579924a83"
+assert h == "fe8e751291226b6f68c81bcfadbf35a23cd63c518a80d92d00b22c4bfbbb81bb"
 os.makedirs(ROOT, exist_ok=True)
-run(f"tar -xzf /content/code_assets.tgz -C {ROOT} && ls {ROOT} {ROOT}/sim {ROOT}/track")
+run(f"tar -xzf /content/code_assets_g0.tgz -C {ROOT} && ls {ROOT} {ROOT}/sim {ROOT}/track")
 run("pip install -q mujoco==4.1.0 2>&1 | tail -5; pip show mujoco | head -3")
 run("apt list --installed 2>/dev/null | grep -i -E 'libegl1|libgl1|libopengl' | head")
 vg = f"{ROOT}/third_party/vggt"
