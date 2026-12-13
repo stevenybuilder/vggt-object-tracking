@@ -820,6 +820,81 @@ def test_roll2d_hot3d(tmp):
           f"{s['swap']['roll_frames']} roll frames; sources {s['sources_all_frames']}")
 
 
+def _plane_depth(n, d, K, H, W):
+    """Depth map z(u, v) of the plane n.X = d seen by a camera K (pixel-index convention)."""
+    u, v = np.meshgrid(np.arange(W, dtype=float), np.arange(H, dtype=float))
+    ray = np.einsum("ij,jhw->ihw", np.linalg.inv(K), np.stack([u, v, np.ones_like(u)]))
+    return d / np.einsum("i,ihw->hw", n, ray)
+
+
+def test_trackhead_convention():
+    """E0b: synthetic rigid motion of a planar object; tracks + plane depth maps -> lift + RANSAC Kabsch must return
+    gt R_rel_cam = R_k R_0^T (T_cam_obj rotations, as evaluate.collect) and must NOT match its transpose."""
+    import trackhead as TH
+    H = W = 96
+    K = np.array([[80.0, 0, W / 2], [0, 80.0, H / 2], [0, 0, 1]])
+    rng = np.random.default_rng(3)
+    R0 = Rotation.from_rotvec([0.2, -0.1, 0.05]).as_matrix()
+    t0 = np.array([0.02, -0.01, 2.0])
+    n_obj, d_obj = np.array([0.0, 0.0, -1.0]), 0.0  # object plane z_obj = 0
+    Xo = np.c_[rng.uniform(-0.3, 0.3, (64, 2)), np.zeros(64)]
+    track, depth, Rgt = [], [], []
+    for k in range(6):
+        Rk = Rotation.from_rotvec(np.array([0.3, 0.8, 0.4]) / np.linalg.norm([0.3, 0.8, 0.4]) * np.radians(8 * k)).as_matrix() @ R0
+        tk = t0 + np.array([0.01 * k, 0.0, 0.02 * k])
+        Xc = Xo @ Rk.T + tk
+        uv = (Xc @ K.T)[:, :2] / Xc[:, 2:]
+        track.append(uv)
+        nk = Rk @ n_obj
+        depth.append(_plane_depth(nk, d_obj + nk @ tk, K, H, W))
+        Rgt.append(Rk @ R0.T)
+    track, depth = np.array(track), np.array(depth)
+    vis = conf = np.ones(track.shape[:2])
+    R, info = TH.rotations_from_tracks(track[0], track, vis, conf, depth, np.repeat(K[None], 6, 0))
+    err = [C.angle_deg(R[k].T @ Rgt[k]) for k in range(6)]
+    err_T = [C.angle_deg(R[k] @ Rgt[k]) for k in range(1, 6)]
+    check("trackhead: lift + Kabsch returns gt R_rel_cam (planar object, 0-40 deg)", max(err) < 0.5
+          and all(i["n_inliers"] >= 60 and not i["fallback"] for i in info), f"max err {max(err):.3f} deg")
+    check("trackhead: the transposed rotation is rejected by the same test", min(err_T) > 10,
+          f"min err if transposed {min(err_T):.1f} deg (true turns 8-40 deg)")
+    q1 = TH.sample_queries(np.pad(np.full((20, 20), 2), 30), "clip-000001_obj1_x")
+    q2 = TH.sample_queries(np.pad(np.full((20, 20), 2), 30), "clip-000001_obj1_x")
+    check("trackhead: 64 seeded query points inside the frame-0 mask", len(q1) == 64 and np.array_equal(q1, q2)
+          and q1.min() >= 30 and q1.max() <= 49)
+
+
+def test_trackhead_ransac():
+    """E0b: 30% gross outliers -> RANSAC Kabsch recovers R exactly and flags the outliers; plain Kabsch does not."""
+    import trackhead as TH
+    rng = np.random.default_rng(5)
+    P = rng.normal(size=(60, 3)) * 0.2 + [0, 0, 2]
+    Rt = Rotation.from_rotvec([0.4, -0.7, 0.2]).as_matrix()
+    Q = P @ Rt.T + [0.1, 0.0, 0.3]
+    bad = rng.choice(60, 18, replace=False)
+    Q[bad] += rng.normal(size=(18, 3)) * 0.5
+    R, _, inl = TH.ransac_kabsch(P, Q, 0.02, np.random.default_rng(0))
+    R_all, _ = TH.kabsch(P, Q)
+    truth = np.ones(60, bool)
+    truth[bad] = False
+    check("trackhead: RANSAC Kabsch ignores 30% outliers", C.angle_deg(R.T @ Rt) < 1e-6 and np.array_equal(inl, truth)
+          and C.angle_deg(R_all.T @ Rt) > 2, f"plain Kabsch off by {C.angle_deg(R_all.T @ Rt):.1f} deg")
+
+
+def test_trackhead_plan():
+    """E0b rides in eval_stock: the dry-run plan's effective --what (argparse keeps the last) includes trackhead."""
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "colab", "pilot_train_driver.py"), "--job",
+                        "eval_stock", "--gpu", "L4", "--dry-run"], capture_output=True, text=True)
+    line = next((ln for ln in r.stdout.splitlines() if "evaluate.py" in ln), "")
+    whats = [w for i, w in enumerate(line.split()) if i and line.split()[i - 1] == "--what"]
+    other = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "colab", "pilot_train_driver.py"), "--job",
+                            "eval_a", "--gpu", "L4", "--dry-run"], capture_output=True, text=True).stdout
+    check("trackhead: eval_stock dry-run plan runs trackhead before hot3d; eval_a does not run it",
+          r.returncode == 0 and whats and "trackhead" in whats[-1].split(",")
+          and whats[-1].split(",").index("trackhead") < whats[-1].split(",").index("hot3d") and "trackhead" not in other,
+          whats[-1] if whats else r.stderr[-200:])
+
+
 def main():
     t0 = time.time()
     tmp = tempfile.mkdtemp(prefix="pilot_tests_")
@@ -845,6 +920,9 @@ def main():
         test_sim_precondition(root, tmp)
         test_roll2d_sign()
         test_roll2d_hot3d(tmp)
+        test_trackhead_convention()
+        test_trackhead_ransac()
+        test_trackhead_plan()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     n_fail = sum(not ok for _, ok, _ in RES)

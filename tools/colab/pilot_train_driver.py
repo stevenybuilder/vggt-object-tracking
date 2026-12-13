@@ -43,7 +43,7 @@ JOBS = {
                 ("train", "arm_b_small.json", "arm_b_small_measure", ["--measure", "50"]),
                 ("train", "arm_b_full.json", "arm_b_full_measure", ["--measure", "50"])],
     "train_b": [("train", "arm_b_small.json", "arm_b_small", []), ("train", "arm_b_full.json", "arm_b_full", [])],
-    "eval_stock": [("eval", "stock", "stock", [])],
+    "eval_stock": [("eval", "stock", "stock", ["--what", "val,val_holes,trackhead,hot3d,tum"])],  # + baseline E0b
     "eval_a": [("eval", "A", "arm_a", [])],
     "eval_b": [("eval", "B", "arm_b_small", []), ("eval", "B", "arm_b_full", [])],
 }

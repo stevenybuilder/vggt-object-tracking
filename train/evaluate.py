@@ -13,6 +13,8 @@ val_holes  positive control for the occlusion augmentation (tick 013): the same 
        share. CPU or GPU; no other inputs.
 hot3d  the 83 HOT3D dev tracks at 336 x 336, inputs made exactly as tools/colab/res_driver.py (it is imported and its
        run_call used; only the model weights differ). Runtime only (needs data/hot3d_scans + the stored V).
+trackhead  baseline E0b (train/trackhead.py): stock VGGT on the 83 dev tracks' raw 518 px frames, 64 frame-0 mask points
+       through VGGT's track head, lifted with its depth + intrinsics, RANSAC Kabsch vs frame 0; summary "hot3d_trackhead".
 tum    regression on whole frames: TUM RGB-D fr3 walking sequences. Licence (dataset page, read 2026-12-12): "Unless
        stated otherwise, all data in the TUM RGB-D benchmark is licensed under a Creative Commons 4.0 Attribution
        License (CC BY 4.0)". First 90 frames at stride 3 = 30 frames per sequence (our choice), VGGT's own crop loader
@@ -663,6 +665,7 @@ def main(argv=None):
     ap.add_argument("--run")
     ap.add_argument("--stored_stock", action="store_true")
     ap.add_argument("--clip_motion", action="store_true")
+    ap.add_argument("--trackhead_chunk", type=int, default=64, help="E0b: query points per track-head pass (OOM: 16)")
     a = ap.parse_args(argv)
     if a.stop_rules:
         return stop_rules(a.stock, a.run)
@@ -702,6 +705,11 @@ def main(argv=None):
             summ["tum"] = eval_tum(m, device, a.tum_root)
         json.dump(summ, open(sp, "w"), indent=1)
         del m
+        torch.cuda.empty_cache()
+    if "trackhead" in what:  # baseline E0b (stock only; before hot3d, whose res_driver patches resize to 336 globally)
+        import trackhead as TH
+        summ["hot3d_trackhead"] = TH.eval_trackhead(a.out, a.trackhead_chunk)
+        json.dump(summ, open(sp, "w"), indent=1)
         torch.cuda.empty_cache()
     if "hot3d" in what:
         summ["hot3d"] = eval_hot3d(a.model, a.ckpt, a.out)

@@ -35,6 +35,7 @@ Jobs, in order:
 3. `cache_b`: builds the token cache, then measures 50 updates of B small and of B full.
 4. `train_b`: trains B small, then B full.
 5. `eval_stock`, `eval_a`, `eval_b`: wait for `_xfer/pilot/hot3d_prep.DONE` and fetch TUM first (commands in `evaluate.py`).
+   `eval_stock` also runs baseline E0b (`train/trackhead.py`, `--what ...,trackhead`): VGGT's own track head on 64 frame-0 mask points of the raw 518 px dev frames, lifted with its depth, RANSAC Kabsch vs frame 0; summary key `hot3d_trackhead` (`--trackhead_chunk 16` if the L4 runs out of memory).
 
 Stop rules, on the Mac after pulling:
 ```
