@@ -45,6 +45,8 @@ if __name__ == "__main__":
         print(f"\n=== {name}")
         mod.main()
         print(f"=== {name}: {time.time() - t0:.1f} s")
+    print("\n=== delayed rotation replay")
+    subprocess.run([sys.executable, os.path.join(HERE, "test_replay_rotations.py")], check=True)
     # injects stand-ins for torch and vggt into sys.modules, so it gets its own process
     print("\n=== real-model code path with stand-in torch")
     subprocess.run([sys.executable, os.path.join(HERE, "test_model_glue.py")], check=True)

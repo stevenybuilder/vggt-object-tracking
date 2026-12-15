@@ -3,9 +3,11 @@
 How well does [VGGT](https://github.com/facebookresearch/vggt) follow an object that someone turns in
 their hand, where does it break as fingers cover the object, and does a motion sensor fix it?
 
-Status: work in progress. The simulated test and a first real-video test on
-[HOT3D](https://github.com/facebookresearch/hot3d) are done for stock VGGT. No model has been trained yet;
-the next step is a small fine-tune so VGGT follows an object pointed out in the first frame.
+**[Training and replay results](track/rotation_results.md) · 15 December 2026.**
+After fine-tuning 1.18 million adapter weights in simulation, VGGT reached **4.91° median rotation
+error** across 83 masked [HOT3D](https://github.com/facebookresearch/hot3d) development tracks.
+On turns over 90° the median rose to **75.14°**. The evaluation uses complete clips and supplied masks.
+A matched hardware comparison with stock VGGT is pending.
 
 ## What is here
 
@@ -40,7 +42,7 @@ Every number below was recomputed from `pred.json` and `gt.json`.
   with the object, so this may not carry over to real hands.
 - A gyro on the object solves rotation almost alone. A gyro on the forearm adds little.
 
-## Result so far (real video, HOT3D)
+## Initial stock baseline on HOT3D (518 px crops)
 
 83 object tracks from HOT3D training clips (headset video, motion-capture ground truth), 4,067 scored
 frames, stock `facebook/VGGT-1B`. Camera-only rows recomputed from the prediction and ground-truth files.
@@ -53,15 +55,15 @@ frames, stock `facebook/VGGT-1B`. Camera-only rows recomputed from the predictio
 | VGGT, background removed, cropped to the object | 27.1° | 47.3% |
 
 On real video stock VGGT is barely better than predicting no rotation, even with a perfect object mask.
-The error grows with how far the object has turned. The simulated scans above are too easy: they do not
-reproduce this failure, and fixing that comes before any training. Details: `track/results_hot3d/`.
+The error grows with how far the object has turned. The initial simulated sweep underestimates
+this difficulty. See `track/results_hot3d/` and the [later 336 px evaluation](track/rotation_results.md).
 
 ## Limits
 
 - The simulated scans are kinematic (no physics), the hand is a robot hand with a skin colour, and the
   gyro model is bias plus white noise.
-- Masks come from the simulator, not from a segmentation model.
-- Nothing here trains or changes VGGT.
+- Simulation supplies synthetic masks. Real-video evaluations use dataset masks.
+- The two baseline tables above use frozen VGGT. The [training code](train/README.md) covers the later adaptation.
 
 ## Reproduce
 
