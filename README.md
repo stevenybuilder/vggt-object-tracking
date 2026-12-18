@@ -3,11 +3,21 @@
 How well does [VGGT](https://github.com/facebookresearch/vggt) follow an object that someone turns in
 their hand, where does it break as fingers cover the object, and does a motion sensor fix it?
 
-**[Training and replay results](track/rotation_results.md) · 15 December 2026.**
-After fine-tuning 1.18 million adapter weights in simulation, VGGT reached **4.91° median rotation
-error** across 83 masked [HOT3D](https://github.com/facebookresearch/hot3d) development tracks.
-On turns over 90° the median rose to **75.14°**. The evaluation uses complete clips and supplied masks.
-A matched hardware comparison with stock VGGT is pending.
+**[Offline results](track/rotation_results.md) · [Causal results](track/causal_results.md) · 17 December 2026.**
+
+- **Adaptation.** Rank-8 adapters (1.18 million weights) trained on simulated clips cut VGGT-1B's median
+  rotation error on 83 real [HOT3D](https://github.com/facebookresearch/hot3d) headset tracks from
+  **23.15° to 4.95°** (π³: 11.80°), with all 50 frames and a mask per frame.
+- **Causal.** That offline setup saw the future: a later mask set the crop on 80 of 83 tracks. Using only
+  the video so far, chaining frame-to-frame rotations with a fresh outline each frame is right within 30°
+  on **87.6%** of 4,067 deadlines, against 79.1% for π³ (+8.5 points, 95% interval 4.7 to 13.1), and on
+  75.7% after the object has turned past 90°, where a single match back to the first frame fails.
+- **Real time.** Under a 10 Hz deadline on one NVIDIA L4, with optical flow carrying answers between
+  model calls: **70.9%**, against 63.9% for π³ and 49.5% for flow alone.
+- **What it reads.** The adapted model reads rotation from the changing silhouette. A stale outline makes
+  it report that little moved, and the remaining misses build up from under-read fast turns.
+- **Now.** Training a one-step model (outline and rotation in one pass), testing classical geometry on the
+  fast turns, and exporting for an iPhone.
 
 ## What is here
 
@@ -15,6 +25,7 @@ A matched hardware comparison with stock VGGT is pending.
 |---|---|
 | `sim/` | MuJoCo generator: a hand turns an object in front of a still camera. Every frame has exact ground truth (object pose, masks, hand coverage) and a simulated gyro on the object and on the forearm. See `sim/README.md`. |
 | `track/` | Runs VGGT on a scan in four input modes, fuses its per-frame rotation with a gyro (rotation-only hand-eye calibration, robust rotation averaging on SO(3), failure flag), and scores every frame. See `track/README.md`. |
+| `train/` | Adapter training on simulated clips and the HOT3D evaluations. See `train/README.md`. |
 | `tools/colab/` | Helper scripts used to run the GPU part on one Colab L4. |
 | `sim/out/sweep_v1_mj41/` | The 150-scan test set (MuJoCo 4.1): ground truth, gyro and manifests. Images are left out; `sim/make_sweep.py` regenerates them. |
 | `track/results_vggt/` | VGGT (`facebook/VGGT-1B`) outputs for all 150 scans in four input modes, fused and gyro-only estimates, and `scores_per_frame.jsonl` (one line per frame per method). |
